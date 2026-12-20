@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="spread">
+  <div><h1>Dashboard</h1><p class="sub">Visão geral da operação — somente dados registrados no sistema.</p></div>
+  <div class="row"><a class="btn" href="/radar">Abrir Trend Radar</a><a class="btn primary" href="/pautas/new">Nova pauta</a></div>
+</div>
+
+<div class="grid g4">
+  <div class="card stat"><div class="v">{{ totals.pautas }}</div><div class="l">Pautas no banco</div></div>
+  <div class="card stat"><div class="v">{{ totals.scripts }}</div><div class="l">Roteiros ({{ totals.approved }} aprovados)</div></div>
+  <div class="card stat"><div class="v">{{ new_signals }}</div><div class="l">Sinais novos no radar</div></div>
+  <div class="card stat"><div class="v">{{ totals.published }}</div><div class="l">Publicações registradas</div></div>
+</div>
+
+<h2 style="margin-top:24px">Canais</h2>
+<div class="grid g3">
+{% for c in channels %}
+  <div class="card">
+    <div class="spread"><h3><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }}</h3>
+      {% if not c.active %}<span class="badge">inativo</span>{% endif %}</div>
+    <div class="muted small" style="margin-bottom:10px">{{ c.niche }}</div>
+    <table>
+      {% for key, label in E.PAUTA_STATUS.items() %}{% set n = pauta_counts.get((c.id, key), 0) %}
+        {% if n %}<tr><td class="small">{{ label }}</td><td class="small" style="text-align:right"><a href="/pautas?channel={{ c.id }}&status={{ key }}">{{ n }}</a></td></tr>{% endif %}
+      {% endfor %}
+    </table>
+    {% if not channel_totals.get(c.id) %}
+      <div class="muted small">Nenhuma pauta ainda. <a href="/pautas/new?channel={{ c.id }}">Criar a primeira</a>.</div>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+
+<div class="grid g2" style="margin-top:24px">
+  <div class="card">
+    <div class="spread"><h2>Próximos 14 dias</h2><a class="small" href="/calendar">Calendário →</a></div>
+    {% if upcoming %}
+    <table><tr><th>Quando</th><th>Plataforma</th><th>Pauta</th><th>Status</th></tr>
+    {% for e in upcoming %}
+      <tr><td class="small">{{ e.scheduled_at|dt('%d/%m %H:%M') }}</td><td class="small">{{ E.PLATFORMS[e.platform] }}</td>
+      <td><a href="/calendar/{{ e.id }}">{{ e.platform_title or e.pauta.title }}</a></td>
+      <td><span class="badge {{ 'b-ok' if e.status in ('aprovado','publicado') else 'b-warn' if e.status=='pronto' else '' }}">{{ E.CALENDAR_STATUS[e.status] }}</span></td></tr>
+    {% endfor %}</table>
+    {% else %}<div class="empty">Nada agendado nos próximos 14 dias.</div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="spread"><h2>Melhores oportunidades abertas</h2><a class="small" href="/opportunities">Todas →</a></div>
+    {% if top_opps %}
+    <table>{% for o in top_opps %}
+      <tr><td><a href="/opportunities/{{ o.id }}">{{ o.subject }}</a><div class="muted small">{{ o.channel.name }}</div></td>
+      <td><span class="badge cat-{{ o.category }}">{{ o.category.replace('_',' ') }}</span></td>
+      <td class="score" style="text-align:right">{{ o.score_total }}</td></tr>
+    {% endfor %}</table>
+    {% else %}<div class="empty">Nenhuma oportunidade aberta. Colete sinais no Trend Radar e promova os relevantes.</div>{% endif %}
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>Aguardando ação humana</h2>
+    <ul class="list-plain">
+      {% for s in review_scripts %}<li>Roteiro em revisão: <a href="/scripts/{{ s.id }}">{{ s.title }}</a> <span class="muted small">— {{ s.pauta.channel.name }}</span></li>{% endfor %}
+      {% for e in pending_approval %}<li>Publicação pronta para aprovar: <a href="/calendar/{{ e.id }}">{{ e.platform_title or e.pauta.title }}</a> <span class="muted small">— {{ E.PLATFORMS[e.platform] }}</span></li>{% endfor %}
+      {% if not review_scripts and not pending_approval %}<li class="muted">Nada pendente.</li>{% endif %}
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Radar e métricas</h2>
+    <p class="small">Última coleta: {% if last_run %}{{ last_run.started_at|dt }} UTC — <span class="badge {{ 'b-ok' if last_run.ok else 'b-bad' }}">{{ 'ok' if last_run.ok else 'com falhas' }}</span>{% else %}<span class="muted">nunca executada</span>{% endif %}</p>
+    <p class="small muted">Métricas de desempenho (views, retenção, receita) ainda não são coletadas: dependem das integrações com YouTube Analytics / TikTok, previstas para a próxima etapa. Nenhum número fictício é exibido aqui.</p>
+  </div>
+</div>
+{% endblock %}

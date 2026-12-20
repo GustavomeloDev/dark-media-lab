@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:ht="https://trends.google.com/trending/rss" version="2.0"><channel>
+<item><title>corinthians x palmeiras</title><ht:approx_traffic>50.000+</ht:approx_traffic><pubDate>Sun, 20 Dec 2026 13:30:00 -0800</pubDate>
+<ht:news_item><ht:news_item_title>Dérbi decide vaga</ht:news_item_title><ht:news_item_url>https://example.com/derbi</ht:news_item_url><ht:news_item_source>Exemplo</ht:news_item_source></ht:news_item>
+<ht:news_item><ht:news_item_title>Escalação confirmada</ht:news_item_title><ht:news_item_url>https://example.com/escalacao</ht:news_item_url><ht:news_item_source>Exemplo 2</ht:news_item_source></ht:news_item></item>
+<item><title>ciclone no sul</title><ht:approx_traffic>2000+</ht:approx_traffic><pubDate>Sun, 20 Dec 2026 12:00:00 -0800</pubDate>
+<ht:news_item><ht:news_item_title>Alerta em Natal e outras capitais</ht:news_item_title><ht:news_item_url>https://example.com/ciclone</ht:news_item_url><ht:news_item_source>Clima</ht:news_item_source></ht:news_item></item>
+</channel></rss>

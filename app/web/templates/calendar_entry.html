@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Publicação{% endblock %}
+{% block content %}
+<div class="spread">
+  <div><h1>{{ e.platform_title or e.pauta.title }}</h1>
+  <p class="sub">{{ E.PLATFORMS[e.platform] }} · {{ e.scheduled_at|dt }} · <a href="/pautas/{{ e.pauta.id }}">{{ e.pauta.title }}</a> · <span class="badge">{{ E.CALENDAR_STATUS[e.status] }}</span></p></div>
+  <form method="post" action="/calendar/{{ e.id }}/delete"><button class="btn danger sm" data-confirm="Remover do calendário?">Remover</button></form>
+</div>
+{% for w in warnings %}<div class="warnbox small">{{ w }}</div>{% endfor %}
+<div class="grid g2">
+  <form class="card" method="post" action="/calendar/{{ e.id }}">
+    <h2>Adaptação para {{ E.PLATFORMS[e.platform] }}</h2>
+    <div class="grid g3">
+      <div><label>Plataforma</label><select name="platform">{% for k,l in E.PLATFORMS.items() %}<option value="{{ k }}" {{ 'selected' if e.platform==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>Dia</label><input type="date" name="day" value="{{ e.scheduled_at.date().isoformat() }}"></div>
+      <div><label>Hora</label><input type="time" name="hour" value="{{ e.scheduled_at.strftime('%H:%M') }}"></div>
+    </div>
+    <label>Roteiro vinculado</label><select name="script_id"><option value="">—</option>{% for s in e.pauta.scripts %}<option value="{{ s.id }}" {{ 'selected' if e.script_id==s.id }}>{{ s.title }} ({{ E.SCRIPT_STATUS[s.status] }})</option>{% endfor %}</select>
+    <label>Título nesta plataforma</label><input type="text" name="platform_title" value="{{ e.platform_title }}">
+    <label>Legenda / descrição nesta plataforma</label><textarea name="platform_caption" style="min-height:120px">{{ e.platform_caption }}</textarea>
+    <label>Notas</label><textarea name="notes">{{ e.notes }}</textarea>
+    <button class="btn primary" style="margin-top:10px">Salvar</button>
+  </form>
+  <div class="card">
+    <h2>Fluxo de aprovação</h2>
+    <p class="muted small">Nesta versão a publicação é manual: após publicar na plataforma, registre o link aqui. Nenhuma postagem automática é feita.</p>
+    {% if blockers_approve and e.status in ('planejado','pronto') %}<div class="badbox small"><b>Para aprovar:</b><ul>{% for b in blockers_approve %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+    <form method="post" action="/calendar/{{ e.id }}/status">
+      <label>Link da publicação (para marcar como publicado)</label><input type="url" name="published_url" value="{{ e.published_url }}" placeholder="https://...">
+      <div class="row" style="margin-top:10px">
+        {% for k,l in E.CALENDAR_STATUS.items() if k != e.status %}<button class="btn sm {{ 'primary' if k in ('aprovado','publicado') }}" name="status" value="{{ k }}">→ {{ l }}</button>{% endfor %}
+      </div>
+    </form>
+    {% if e.script %}<hr><h3>Roteiro: <a href="/scripts/{{ e.script.id }}">{{ e.script.title }}</a></h3>
+      <p class="small muted">Descrição base do roteiro (adapte, não copie igual para todas as plataformas):</p><p class="small">{{ e.script.description or '—' }}</p>
+      <p class="small">{{ e.script.hashtags|join(' ') }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

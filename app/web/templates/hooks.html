@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Ganchos · {{ pauta.title }}{% endblock %}
+{% block content %}
+{% set p = pauta %}
+<div class="spread">
+  <div><h1>Máquina de ganchos</h1><p class="sub"><a href="/pautas/{{ p.id }}">{{ p.title }}</a> · {{ p.channel.name }} · {{ hooks|length }} gancho(s)</p></div>
+  <a class="btn primary" href="/pautas/{{ p.id }}/scripts/new">Usar no roteiro →</a>
+</div>
+
+<div class="grid g3">
+  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/template">
+    <h2>Gerar por estruturas (sem IA)</h2>
+    <p class="muted small">Reorganiza SEUS dados em 10 estruturas. Não inventa fatos — revise cada rascunho. Escreva o tema como sujeito (ex.: “a história de Jonas”).</p>
+    <label>Tema</label><input type="text" name="tema" required value="{{ p.title }}">
+    <label>Detalhe pouco conhecido (verdadeiro)</label><input type="text" name="detalhe" value="{{ p.fact_lines[0] if p.fact_lines else '' }}">
+    <label>Virada / consequência</label><input type="text" name="virada" value="{{ p.fact_lines[1] if p.fact_lines|length > 1 else '' }}">
+    <label>Variação</label><select name="variant"><option value="0">A</option><option value="1">B</option></select>
+    <button class="btn primary" style="margin-top:12px">Gerar 10 rascunhos</button>
+  </form>
+
+  <div class="card">
+    <h2>Gerar com IA</h2>
+    {% if llm_enabled %}
+      <p class="muted small">Envia canal, ângulo, fatos e fontes para o Claude e pede 10 ganchos em estruturas diferentes.</p>
+      <form method="post" action="/pautas/{{ p.id }}/hooks/ai"><button class="btn primary">Gerar 10 ganchos com Claude</button></form>
+    {% else %}
+      <p class="muted small">IA desativada. Copie o prompt, rode no assistente de sua preferência e cole a resposta JSON abaixo.</p>
+      <div class="copybox"><textarea id="hooks-prompt" readonly>{{ prompt }}</textarea></div>
+      <button class="btn sm" type="button" data-copy="#hooks-prompt">Copiar prompt</button>
+    {% endif %}
+    <form method="post" action="/pautas/{{ p.id }}/hooks/import" style="margin-top:12px">
+      <label>Colar resposta JSON</label><textarea name="payload" placeholder='{"hooks":[{"text":"...","structure":"pergunta"}]}' required></textarea>
+      <button class="btn" style="margin-top:8px">Validar e importar</button>
+    </form>
+  </div>
+
+  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/manual">
+    <h2>Escrever manualmente</h2>
+    <label>Gancho</label><textarea name="text" required></textarea>
+    <label>Estrutura</label><select name="structure"><option value="manual">—</option>{% for k,v in structures.items() %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select>
+    <button class="btn" style="margin-top:12px">Adicionar</button>
+    <hr><p class="muted small">Avalie cada gancho de 1 a 5 em: {{ criteria.values()|join(', ') }}. O ranking global mostra quais estruturas performam melhor na sua avaliação; quando houver métricas reais, elas substituem esse julgamento.</p>
+  </form>
+</div>
+
+<h2 style="margin-top:24px">Ganchos ({{ hooks|length }})</h2>
+{% for h in hooks %}
+<div class="hook {{ 'sel' if h.selected }}">
+  <div class="spread">
+    <div><span class="badge">{{ structures[h.structure].label if h.structure in structures else 'Manual' }}</span> <span class="badge">{{ h.origin }}</span>
+      {% if h.selected %}<span class="badge b-acc">escolhido para o roteiro</span>{% endif %}
+      {% if h.rating_total is not none %}<span class="badge b-ok">{{ h.rating_total }}/30</span>{% endif %}</div>
+    <div class="row">
+      <form method="post" action="/hooks/{{ h.id }}/select" class="inline"><button class="btn sm">{{ 'Desmarcar' if h.selected else 'Escolher' }}</button></form>
+      <form method="post" action="/hooks/{{ h.id }}/delete" class="inline"><button class="btn sm danger">×</button></form>
+    </div>
+  </div>
+  <form method="post" action="/hooks/{{ h.id }}/edit">
+    <input type="text" name="text" class="txt" value="{{ h.text }}" style="font-size:15px;font-weight:600;margin:8px 0">
+    {% if h.lint_flags %}<div class="warnbox small"><ul>{% for fl in h.lint_flags %}<li>{{ fl }}</li>{% endfor %}</ul></div>{% endif %}
+    <div class="ratings">
+      {% for f, label in criteria.items() %}<div><label>{{ label }}</label><select name="{{ f }}"><option value="">—</option>{% for i in range(1,6) %}<option value="{{ i }}" {{ 'selected' if h[f]==i }}>{{ i }}</option>{% endfor %}</select></div>{% endfor %}
+    </div>
+    <button class="btn sm" style="margin-top:8px">Salvar avaliação</button>
+  </form>
+</div>
+{% else %}<div class="empty">Nenhum gancho ainda. Cada pauta deve receber pelo menos 10 possibilidades de abertura.</div>{% endfor %}
+{% endblock %}

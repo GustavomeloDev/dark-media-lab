@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Novo roteiro{% endblock %}
+{% block content %}
+{% set p = pauta %}
+<h1>Novo roteiro</h1>
+<p class="sub"><a href="/pautas/{{ p.id }}">{{ p.title }}</a> · {{ p.channel.name }}</p>
+<div class="tabs">{% for k, pr in presets.items() %}<a href="?preset={{ k }}" class="{{ 'on' if k==preset }}">{{ pr.label }}</a>{% endfor %}</div>
+{% if chosen %}<div class="okbox small">Gancho escolhido: “{{ chosen.text }}”</div>
+{% else %}<div class="warnbox small">Nenhum gancho escolhido. <a href="/pautas/{{ p.id }}/hooks">Escolha um</a> para abrir o roteiro com ele.</div>{% endif %}
+{% if not p.sources %}<div class="warnbox small">A pauta não tem fontes: o roteiro poderá ser criado, mas não aprovado.</div>{% endif %}
+
+<div class="grid g3">
+  <form class="card" method="post" action="/pautas/{{ p.id }}/scripts/template">
+    <input type="hidden" name="preset" value="{{ preset }}">
+    <h2>Esqueleto estruturado</h2>
+    <p class="muted small">Cria as batidas de {{ presets[preset].label }} com tempo e orçamento de palavras, distribuindo seus fatos-chave. Você escreve o restante.</p>
+    <ul class="small">{% for b, frac in presets[preset].beats %}<li>{{ b }} — ~{{ '%.0f'|format(presets[preset].target_s * frac) }}s</li>{% endfor %}</ul>
+    <button class="btn primary">Criar esqueleto</button>
+  </form>
+  <div class="card">
+    <h2>Roteiro completo com IA</h2>
+    {% if llm_enabled %}
+      <p class="muted small">Gera roteiro, narração, texto na tela, prompts visuais (EN), SFX, trilha, títulos, 10 ganchos, CTA, descrição, hashtags e comentário fixado. As afirmações vão para a checagem como pendentes.</p>
+      <form method="post" action="/pautas/{{ p.id }}/scripts/ai"><input type="hidden" name="preset" value="{{ preset }}"><button class="btn primary">Gerar com Claude</button></form>
+      <p class="muted small">Pode levar de 30s a alguns minutos.</p>
+    {% else %}
+      <p class="muted small">IA desativada. Copie o prompt completo e cole a resposta JSON ao lado.</p>
+      <div class="copybox"><textarea id="script-prompt" readonly>{{ prompt }}</textarea></div>
+      <button type="button" class="btn sm" data-copy="#script-prompt">Copiar prompt</button>
+    {% endif %}
+  </div>
+  <form class="card" method="post" action="/pautas/{{ p.id }}/scripts/import">
+    <input type="hidden" name="preset" value="{{ preset }}">
+    <h2>Importar JSON</h2>
+    <p class="muted small">Cole a resposta do assistente. O JSON é validado (campos, tipos, limites) antes de entrar no banco.</p>
+    <textarea name="payload" style="min-height:260px" required placeholder='{"title": "...", "scenes": [...]}'></textarea>
+    <button class="btn" style="margin-top:8px">Validar e importar</button>
+  </form>
+</div>
+{% endblock %}

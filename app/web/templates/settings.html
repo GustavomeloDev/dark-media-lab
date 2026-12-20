@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Integrações e logs{% endblock %}
+{% block content %}
+<h1>Integrações e logs</h1>
+<p class="sub">Estado real do que está implementado. Credenciais ficam somente no arquivo <span class="mono">.env</span> / ambiente — nunca no banco nem nesta tela.</p>
+<div class="card" style="padding:0"><table>
+<tr><th>Integração</th><th>Estado</th><th>Credencial</th><th>Observação</th></tr>
+{% for name, state, cred, note in integrations %}
+<tr><td>{{ name }}</td><td><span class="badge {{ 'b-ok' if state=='ativo' else 'b-info' if state=='opcional' else '' }}">{{ state }}</span>
+  {% if 'Claude' in name %}<div class="small" style="margin-top:4px">{{ 'ligado' if settings.llm_enabled else 'desligado' }} · modelo {{ settings.llm_model }}</div>{% endif %}</td>
+<td class="small">{{ cred }}</td><td class="small muted">{{ note }}</td></tr>
+{% endfor %}</table></div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h2>Configuração ativa</h2><table class="small">
+    <tr><td>Banco</td><td class="mono">{{ settings.database_url.split('///')[0] }}///…</td></tr>
+    <tr><td>Fuso horário</td><td>{{ settings.timezone }}</td></tr>
+    <tr><td>Região do radar</td><td>{{ settings.trends_geo }} / {{ settings.news_lang }}</td></tr>
+    <tr><td>Intervalo entre requisições</td><td>{{ settings.request_delay }}s</td></tr>
+    <tr><td>Narração estimada</td><td>{{ settings.words_per_second }} palavras/s</td></tr>
+  </table></div>
+  <div class="card"><h2>Execuções recentes</h2>
+  {% if runs %}<table class="small">{% for r in runs %}<tr><td>{{ r.started_at|dt }}</td><td>{{ r.kind }}</td><td><span class="badge {{ 'b-ok' if r.ok else 'b-bad' }}">{{ 'ok' if r.ok else 'falha' }}</span></td><td class="muted" style="max-width:380px;word-break:break-word">{{ r.detail[:400] }}</td></tr>{% endfor %}</table>
+  {% else %}<div class="empty">Nenhuma execução registrada.</div>{% endif %}
+  <p class="muted small">Log completo: <span class="mono">logs/app.log</span></p></div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Canais{% endblock %}
+{% block content %}
+<div class="spread"><div><h1>Canais</h1><p class="sub">Cada canal é configuração: diretrizes, palavras-chave do radar, buscas de notícias e artigos monitorados. Novo nicho = novo canal, sem mudar código.</p></div>
+<a class="btn primary" href="/channels/new">Novo canal</a></div>
+<div class="grid g3">{% for c in channels %}
+  <a class="card" href="/channels/{{ c.id }}" style="color:inherit;text-decoration:none">
+    <h3><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }} {% if not c.active %}<span class="badge">inativo</span>{% endif %}</h3>
+    <div class="muted small">{{ c.niche }}</div>
+    <div class="small" style="margin-top:8px">{{ counts.get(c.id, 0) }} pautas · {{ c.keywords|length }} palavras-chave · {{ c.news_queries|length }} buscas · {{ c.wiki_articles|length }} artigos</div>
+    {% if c.requires_claim_classification %}<span class="badge b-info" style="margin-top:8px">classificação de afirmações obrigatória</span>{% endif %}
+  </a>{% endfor %}</div>
+{% endblock %}

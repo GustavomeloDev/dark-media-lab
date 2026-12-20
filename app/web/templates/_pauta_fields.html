@@ -1,0 +1,18 @@
+<div class="grid g2">
+  <div>
+    <label>Canal</label><select name="channel_id">{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if (p and p.channel_id==c.id) or (not p and default_channel==c.id|string) }}>{{ c.name }}</option>{% endfor %}</select>
+    <label>Título de trabalho</label><input type="text" name="title" required value="{{ p.title if p else '' }}">
+    <label>Ângulo original (o que torna esta abordagem diferente?)</label><textarea name="angle">{{ p.angle if p else '' }}</textarea>
+    <div class="grid g3">
+      <div><label>Formato</label><select name="format">{% for k,l in E.FORMATS.items() %}<option value="{{ k }}" {{ 'selected' if p and p.format==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>Status</label><select name="status">{% for k,l in E.PAUTA_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if (p.status if p else 'ideia')==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>Prioridade (1 = máx.)</label><select name="priority">{% for i in range(1,6) %}<option value="{{ i }}" {{ 'selected' if (p.priority if p else 3)==i }}>{{ i }}</option>{% endfor %}</select></div>
+    </div>
+    <label>Série (opcional)</label><input type="text" name="series" value="{{ p.series if p else '' }}">
+  </div>
+  <div>
+    <label>Fatos-chave verificados (um por linha) — base para ganchos e roteiro</label>
+    <textarea name="key_facts" style="min-height:180px">{{ p.key_facts if p else '' }}</textarea>
+    <label>Notas internas</label><textarea name="notes">{{ p.notes if p else '' }}</textarea>
+  </div>
+</div>

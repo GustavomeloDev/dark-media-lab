@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Calendário editorial{% endblock %}
+{% block content %}
+{% set months = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'] %}
+<div class="spread">
+  <div><h1>Calendário editorial</h1><p class="sub">Horários no fuso {{ settings.timezone }}. Não existe horário universal de viralização: use os dados do seu público.</p></div>
+  <div class="row"><a class="btn" href="?month={{ prev_m.strftime('%Y-%m') }}">←</a><b style="min-width:150px;text-align:center">{{ months[first.month-1]|capitalize }} {{ first.year }}</b><a class="btn" href="?month={{ next_m.strftime('%Y-%m') }}">→</a></div>
+</div>
+<div class="cal">
+  {% for d in ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'] %}<div class="h">{{ d }}</div>{% endfor %}
+  {% for week in weeks %}{% for day in week %}
+    {% if day == 0 %}<div class="d off"></div>{% else %}
+    <div class="d {{ 'today' if today.year==first.year and today.month==first.month and today.day==day }}">
+      <div class="n">{{ day }}</div>
+      {% for e in by_day.get(day, []) %}
+        <a class="e" href="/calendar/{{ e.id }}" style="border-left-color:{{ e.pauta.channel.color }}" title="{{ e.platform_title or e.pauta.title }}">{{ e.scheduled_at.strftime('%H:%M') }} {{ E.PLATFORMS[e.platform].split(' ')[0] }} · {{ e.platform_title or e.pauta.title }}</a>
+      {% endfor %}
+    </div>{% endif %}
+  {% endfor %}{% endfor %}
+</div>
+
+<div class="grid g2" style="margin-top:20px">
+  <form class="card" method="post" action="/calendar/new">
+    <h2>Planejar publicação</h2>
+    <label>Pauta</label><select name="pauta_id" required>{% for p in pautas %}<option value="{{ p.id }}">[{{ p.channel.name }}] {{ p.title }}</option>{% endfor %}</select>
+    <div class="grid g3">
+      <div><label>Plataforma</label><select name="platform">{% for k,l in E.PLATFORMS.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+      <div><label>Dia</label><input type="date" name="day" required value="{{ first.isoformat() if first.month != today.month else today.isoformat() }}"></div>
+      <div><label>Hora</label><input type="time" name="hour" value="12:00"></div>
+    </div>
+    <label>Título adaptado para a plataforma</label><input type="text" name="platform_title">
+    <p class="muted small">O roteiro é vinculado na tela do item (o vínculo exige que pertença à pauta).</p>
+    <button class="btn primary">Adicionar ao calendário</button>
+  </form>
+  <div class="card"><h2>Itens do mês ({{ entries|length }})</h2>
+    {% if entries %}<table>{% for e in entries %}<tr><td class="small">{{ e.scheduled_at|dt('%d/%m %H:%M') }}</td><td class="small">{{ E.PLATFORMS[e.platform] }}</td><td><a href="/calendar/{{ e.id }}">{{ e.platform_title or e.pauta.title }}</a></td><td><span class="badge">{{ E.CALENDAR_STATUS[e.status] }}</span></td></tr>{% endfor %}</table>
+    {% else %}<div class="empty">Nada planejado neste mês.</div>{% endif %}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+"""Dark Media Lab — aplicação web local (FastAPI + Jinja2 + SQLite)."""
+import logging
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.config import Settings, get_settings
+from app.db import Database
+from app.domain import enums
+from app.domain.scoring import CRITERIA
+from app.logging_setup import setup_logging
+from app.seed import seed_channels
+from app.web.routes import calendar, channels, dashboard, hooks, pautas, radar, scripts, settings as settings_routes
+
+WEB = Path(__file__).parent / "web"
+log = logging.getLogger(__name__)
+
+
+def _dt(value: datetime | None, fmt: str = "%d/%m/%Y %H:%M") -> str:
+    return value.strftime(fmt) if value else "—"
+
+
+def create_app(settings: Settings | None = None, http_client=None) -> FastAPI:
+    settings = settings or get_settings()
+    setup_logging(settings.log_dir)
+    app = FastAPI(title="Dark Media Lab", docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.state.http_client = http_client  # injetável em testes
+    app.state.db = Database(settings.database_url)
+    app.state.db.create_all()
+    with app.state.db.SessionLocal() as s:
+        if n := seed_channels(s):
+            log.info("canais iniciais criados: %s", n)
+
+    templates = Jinja2Templates(directory=WEB / "templates")
+    templates.env.filters["dt"] = _dt
+    templates.env.globals.update(E=enums, CRITERIA=CRITERIA, settings=settings)
+    app.state.templates = templates
+    app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
+
+    for r in (dashboard, radar, pautas, hooks, scripts, calendar, channels, settings_routes):
+        app.include_router(r.router)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        return templates.TemplateResponse(request, "error.html", {"code": exc.status_code, "detail": exc.detail},
+                                          status_code=exc.status_code)
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception):
+        log.exception("erro não tratado em %s", request.url.path)
+        return HTMLResponse(templates.get_template("error.html").render(
+            request=request, code=500, detail="Erro interno. Detalhes em logs/app.log."), status_code=500)
+
+    return app

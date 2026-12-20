@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Oportunidades{% endblock %}
+{% block content %}
+<div class="spread">
+  <div><h1>Oportunidades</h1><p class="sub">Ordenadas pelo SCORE DE OPORTUNIDADE — critério editorial interno, não previsão do algoritmo.</p></div>
+  <a class="btn primary" href="/opportunities/new">Nova oportunidade manual</a>
+</div>
+<form class="filters" method="get">
+  <div><label>Canal</label><select name="channel"><option value="">Todos</option>{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if f.channel==c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><label>Categoria</label><select name="category"><option value="">Todas</option>{% for k, l in E.OPP_CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if f.category==k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label>Status</label><select name="status">{% for k, l in [('aberta','Abertas'),('virou_pauta','Viraram pauta'),('descartada','Descartadas'),('','Todas')] %}<option value="{{ k }}" {{ 'selected' if f.status==k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div><button class="btn">Filtrar</button></div>
+</form>
+{% if opps %}
+<div class="card" style="padding:0"><table>
+  <tr><th>Assunto</th><th>Canal</th><th>Categoria</th><th>Urgência</th><th>Evidências</th><th style="width:140px">Score</th></tr>
+  {% for o in opps %}
+  <tr><td><a href="/opportunities/{{ o.id }}">{{ o.subject }}</a>{% if o.angle %}<div class="muted small">{{ o.angle[:140] }}</div>{% endif %}</td>
+    <td class="small"><span class="dot" style="background:{{ o.channel.color }}"></span>{{ o.channel.name }}</td>
+    <td><span class="badge cat-{{ o.category }}">{{ o.category.replace('_',' ') }}</span></td>
+    <td class="small">{{ E.LEVELS[o.urgency] }}</td>
+    <td class="small">{% if o.evidence %}{{ o.evidence|length }}{% else %}<span class="badge b-bad">sem evidência</span>{% endif %}</td>
+    <td><span class="score">{{ o.score_total }}</span><span class="muted small">/100</span><div class="scorebar"><i style="width:{{ o.score_total }}%"></i></div></td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<div class="empty">Nenhuma oportunidade. Promova sinais no Trend Radar ou crie uma manualmente.</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Nova pauta{% endblock %}
+{% block content %}
+<h1>Nova pauta</h1><p class="sub">Comece pelo ângulo e pelos fatos verificados; ganchos e roteiro partem daqui.</p>
+<form method="post" action="/pautas/new" class="card">
+  {% set p = None %}{% include "_pauta_fields.html" %}
+  <div class="row" style="margin-top:16px"><button class="btn primary">Criar pauta</button><a class="btn" href="/pautas">Cancelar</a></div>
+</form>
+{% endblock %}

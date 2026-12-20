@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Dark Media Lab{% endblock %} · Dark Media Lab</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{% set path = request.url.path %}
+{% macro nav(href, label, prefix=None) -%}
+  {% set p = prefix or href %}
+  <a href="{{ href }}" class="{{ 'active' if (path == '/' and href == '/') or (href != '/' and path.startswith(p)) }}">{{ label }}</a>
+{%- endmacro %}
+<div class="layout">
+  <aside class="sidebar"><div class="sidebar-inner">
+    <div class="brand">DARK <span>MEDIA</span> LAB</div>
+    <div class="tag">Centro de operações de conteúdo</div>
+    <nav class="nav">
+      {{ nav('/', 'Dashboard') }}
+      <div class="sec">Inteligência</div>
+      {{ nav('/radar', 'Trend Radar') }}
+      {{ nav('/opportunities', 'Oportunidades') }}
+      <div class="sec">Produção</div>
+      {{ nav('/pautas', 'Banco de pautas') }}
+      {{ nav('/hooks', 'Ranking de ganchos') }}
+      {{ nav('/scripts', 'Roteiros') }}
+      {{ nav('/calendar', 'Calendário editorial') }}
+      <div class="sec">Sistema</div>
+      {{ nav('/channels', 'Canais') }}
+      {{ nav('/settings', 'Integrações e logs') }}
+    </nav>
+    <div class="ai-pill">IA: {% if settings.llm_enabled %}<span class="badge b-ok">Claude ativo</span>{% else %}<span class="badge">modo manual</span>{% endif %}</div>
+  </div></aside>
+  <main>
+    {% if request.query_params.get('ok') %}<div class="flash ok">{{ request.query_params.get('ok') }}</div>{% endif %}
+    {% if request.query_params.get('err') %}<div class="flash err">{{ request.query_params.get('err') }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Ranking de ganchos{% endblock %}
+{% block content %}
+<h1>Ranking de ganchos</h1>
+<p class="sub">Baseado na avaliação humana (6 critérios × 1–5). Só aparecem ganchos com todos os critérios avaliados.</p>
+<form class="filters" method="get"><div><label>Canal</label><select name="channel"><option value="">Todos</option>{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if f.channel==c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div><div><button class="btn">Filtrar</button></div></form>
+<div class="grid g2">
+  <div class="card"><h2>Média por estrutura</h2>
+    {% if structure_avg %}<table><tr><th>Estrutura</th><th>Média</th><th>Avaliados</th></tr>
+    {% for k, avg, n in structure_avg %}<tr><td>{{ structures[k].label if k in structures else 'Manual' }}</td><td>{{ '%.1f'|format(avg) }}/30</td><td>{{ n }}</td></tr>{% endfor %}</table>
+    {% else %}<div class="empty">Nenhum gancho avaliado ainda.</div>{% endif %}</div>
+  <div class="card"><h2>Top ganchos</h2>
+    {% if hooks %}<table>{% for h in hooks %}<tr><td>{{ h.text }}<div class="muted small"><a href="/pautas/{{ h.pauta_id }}/hooks">{{ h.pauta.title }}</a></div></td><td class="score">{{ h.rating_total }}</td></tr>{% endfor %}</table>
+    {% else %}<div class="empty">—</div>{% endif %}</div>
+</div>
+{% endblock %}

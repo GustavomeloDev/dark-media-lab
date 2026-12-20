@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Banco de pautas{% endblock %}
+{% block content %}
+<div class="spread">
+  <div><h1>Banco de pautas</h1><p class="sub">{{ pautas|length }} pauta(s) com os filtros atuais.</p></div>
+  <div class="row"><a class="btn" href="/pautas/export.csv">Exportar CSV</a><a class="btn primary" href="/pautas/new">Nova pauta</a></div>
+</div>
+<form class="filters" method="get">
+  <div><label>Busca</label><input type="search" name="q" value="{{ f.q }}" placeholder="título, ângulo, série"></div>
+  <div><label>Canal</label><select name="channel"><option value="">Todos</option>{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if f.channel==c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><label>Status</label><select name="status"><option value="">Todos</option>{% for k,l in E.PAUTA_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if f.status==k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div><button class="btn">Filtrar</button></div>
+</form>
+{% if pautas %}
+<div class="card" style="padding:0"><table>
+  <tr><th>P</th><th>Pauta</th><th>Canal</th><th>Formato</th><th>Status</th><th>Fontes</th><th>Ganchos</th><th>Roteiros</th></tr>
+  {% for p in pautas %}
+  <tr><td class="small">{{ p.priority }}</td>
+    <td><a href="/pautas/{{ p.id }}">{{ p.title }}</a>{% if p.series %}<div class="muted small">Série: {{ p.series }}</div>{% endif %}</td>
+    <td class="small"><span class="dot" style="background:{{ p.channel.color }}"></span>{{ p.channel.name }}</td>
+    <td class="small">{{ E.FORMATS[p.format] }}</td>
+    <td><span class="badge">{{ E.PAUTA_STATUS[p.status] }}</span></td>
+    <td class="small">{% if p.sources %}{{ p.sources|length }}{% else %}<span class="badge b-warn">0</span>{% endif %}</td>
+    <td class="small"><a href="/pautas/{{ p.id }}/hooks">{{ p.hooks|length }}</a></td>
+    <td class="small">{{ p.scripts|length }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<div class="empty">Nenhuma pauta encontrada.</div>{% endif %}
+
+<div class="card" style="margin-top:20px">
+  <h2>Importar pautas (CSV)</h2>
+  <p class="muted small">Colunas: <span class="mono">canal_slug, titulo, angulo, formato, serie, prioridade, fatos</span> (fatos separados por “|”). Obrigatórias: canal_slug e titulo. Duplicadas (mesmo canal + título) são ignoradas.</p>
+  <form method="post" action="/pautas/import" enctype="multipart/form-data" class="row">
+    <input type="file" name="file" accept=".csv,text/csv" required><button class="btn">Importar</button>
+  </form>
+</div>
+{% endblock %}

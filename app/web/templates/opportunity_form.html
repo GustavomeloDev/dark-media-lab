@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ opp.subject if opp else 'Nova oportunidade' }}{% endblock %}
+{% block content %}
+{% set o = opp %}
+<div class="spread">
+  <div><h1>{{ o.subject if o else 'Nova oportunidade' }}</h1>
+  <p class="sub">{% if o %}<span class="badge cat-{{ o.category }}">{{ E.OPP_CATEGORIES[o.category] }}</span> · status: {{ o.status }}{% else %}Para virar tendência, toda oportunidade precisa de evidência verificável.{% endif %}</p></div>
+  {% if o and o.status == 'aberta' %}
+  <div class="row">
+    <form method="post" action="/opportunities/{{ o.id }}/to-pauta" class="inline"><button class="btn primary">Transformar em pauta</button></form>
+    <form method="post" action="/opportunities/{{ o.id }}/discard" class="inline"><button class="btn danger" data-confirm="Descartar esta oportunidade?">Descartar</button></form>
+  </div>{% endif %}
+</div>
+
+<form method="post" action="{{ '/opportunities/%d'|format(o.id) if o else '/opportunities/new' }}">
+<div class="grid g2">
+  <div class="card">
+    <h2>1–12. Análise da oportunidade</h2>
+    <label>1. Assunto identificado</label><input type="text" name="subject" required value="{{ o.subject if o else '' }}">
+    <label>2. Nicho / canal</label><select name="channel_id">{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if o and o.channel_id==c.id }}>{{ c.name }}</option>{% endfor %}</select>
+    <label>3. Por que está despertando interesse</label><textarea name="why_interest">{{ o.why_interest if o else '' }}</textarea>
+    <div class="grid g3">
+      <div><label>5. Concorrência</label><select name="competition">{% for k,l in E.LEVELS.items() %}<option value="{{ k }}" {{ 'selected' if (o.competition if o else 'desconhecida')==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>6. Potencial de crescimento</label><select name="growth_potential">{% for k,l in E.LEVELS.items() %}<option value="{{ k }}" {{ 'selected' if (o.growth_potential if o else 'desconhecida')==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>7. Urgência</label><select name="urgency">{% for k,l in E.LEVELS.items() if k!='desconhecida' %}<option value="{{ k }}" {{ 'selected' if (o.urgency if o else 'media')==k }}>{{ l }}</option>{% endfor %}</select></div>
+    </div>
+    <label>8. Ângulo original</label><textarea name="angle">{{ o.angle if o else '' }}</textarea>
+    <label>9. Sugestão de título</label><input type="text" name="suggested_title" value="{{ o.suggested_title if o else '' }}">
+    <label>10. Três ganchos diferentes</label>
+    {% for i in range(3) %}<input type="text" name="hook_{{ i+1 }}" style="margin-bottom:6px" value="{{ o.hooks[i] if o and o.hooks|length > i else '' }}">{% endfor %}
+    <div class="grid g2">
+      <div><label>11. Formato recomendado</label><select name="format">{% for k,l in E.FORMATS.items() %}<option value="{{ k }}" {{ 'selected' if o and o.format==k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label>12. Potencial de série / continuação</label><input type="text" name="series_potential" value="{{ o.series_potential if o else '' }}"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="spread"><h2>Score de oportunidade</h2><div><span class="score" id="score-preview">{{ o.score_total if o else 0 }}</span><span class="muted">/100</span></div></div>
+      <p class="muted small">Critério editorial interno. Sem evidência, “interesse atual” é zerado automaticamente.</p>
+      {% for key, (label, mx) in criteria.items() %}
+        <label>{{ label }} <span class="muted" id="v-{{ key }}"></span></label>
+        <input type="range" name="{{ key }}" min="0" max="{{ mx }}" value="{{ o[key] if o else 0 }}" data-score>
+        {% if key == 's_interest' and suggestion %}<div class="small {{ 'muted' if suggestion.value else 'badbox' }}">Sugestão pelas evidências: <b>{{ suggestion.value }}</b> — {{ suggestion.reason }}</div>{% endif %}
+      {% endfor %}
+      <hr>
+      <label class="check"><input type="checkbox" name="evergreen" {{ 'checked' if o and o.evergreen }}> Evergreen (relevante por muito tempo)</label>
+      <label class="check"><input type="checkbox" name="saturated" {{ 'checked' if o and o.saturated }}> Saturado (muita gente já fez a abordagem genérica)</label>
+    </div>
+    {% if not o %}
+    <div class="card" style="margin-top:16px">
+      <h2>4. Evidência inicial</h2>
+      <label>Link verificável (notícia, Trends, dado público)</label><input type="url" name="evidence_url" placeholder="https://...">
+      <label>Nota</label><input type="text" name="evidence_note">
+    </div>{% endif %}
+  </div>
+</div>
+<div class="row" style="margin-top:16px"><button class="btn primary">{{ 'Salvar' if o else 'Criar oportunidade' }}</button><a class="btn" href="/opportunities">Voltar</a></div>
+</form>
+
+{% if o %}
+<div class="card" style="margin-top:20px">
+  <h2>4. Evidências e fontes</h2>
+  {% if o.evidence %}
+  <table><tr><th>Fonte</th><th>Link / nota</th><th>Métricas</th><th>Capturado</th></tr>
+  {% for e in o.evidence %}
+    <tr><td><span class="badge">{{ e.source }}</span></td>
+      <td><a href="{{ e.url }}" target="_blank" rel="noopener noreferrer">{{ e.url[:80] }}</a><div class="muted small">{{ e.note }}</div></td>
+      <td class="small mono">{% if e.metrics.approx_traffic %}~{{ e.metrics.approx_traffic }} buscas{% endif %}{% if e.metrics.growth_ratio is defined %}{{ e.metrics.growth_ratio }}x (7d/21d){% endif %}</td>
+      <td class="small">{{ e.captured_at|dt }} UTC</td></tr>
+  {% endfor %}</table>
+  {% else %}<div class="badbox">Sem evidência verificável: esta pauta não pode ser tratada como tendência.</div>{% endif %}
+  <form method="post" action="/opportunities/{{ o.id }}/evidence" class="row" style="margin-top:12px;align-items:end">
+    <div style="flex:2"><label>Adicionar link de evidência</label><input type="url" name="url" required placeholder="https://..."></div>
+    <div style="flex:2"><label>Nota</label><input type="text" name="note"></div>
+    <button class="btn">Adicionar</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
