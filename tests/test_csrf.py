@@ -452,3 +452,55 @@ def test_form_data_never_hands_the_token_to_routes(app, client, auth_token):
         return "ok"
     assert client.post("/eco", data={"a": "1"}).status_code == 200
     assert seen == {"a": "1"}
+
+
+# ================================================================ aviso de sessão encerrada (D3)
+def ended_session(app) -> str:
+    """Token de uma sessão que já terminou (revogada por logout)."""
+    token = open_session(app)
+    assert make_client(app, token).post("/logout").status_code == 303
+    return token
+
+
+NOTICE_GET = "Sua sessão terminou. Entre de novo para continuar."
+NOTICE_ACTION = "Sua sessão terminou. Entre de novo; a última ação não foi executada."
+
+
+def test_ended_session_on_get_says_only_that_the_session_ended(app, auth_token):
+    c = make_client(app, ended_session(app), auto_csrf=False)
+    r = c.get("/pautas?channel=1")
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login?next=%2Fpautas%3Fchannel%3D1&aviso=sessao"
+    page = make_client(app).get(r.headers["location"]).text
+    assert NOTICE_GET in page and "não foi executada" not in page
+    assert 'name="next" value="/pautas?channel=1"' in page
+
+
+def test_ended_session_on_post_says_the_action_was_not_executed(app, auth_token):
+    token = ended_session(app)
+    c = make_client(app, token, auto_csrf=False)
+    r = new_pauta(c, **{csrf.FIELD: csrf.token_for(token)})
+    assert r.status_code == 303 and r.headers["location"] == "/login?aviso=sessao-acao" and pautas(app) == 0
+    page = make_client(app).get(r.headers["location"]).text
+    assert NOTICE_ACTION in page
+
+
+def test_no_notice_without_a_previous_session_or_after_logout(app, anon):
+    assert anon.get("/pautas").headers["location"] == "/login?next=%2Fpautas"
+    assert anon.post("/pautas/new").headers["location"] == "/login"
+    page = anon.get("/login").text
+    assert "Sua sessão terminou" not in page and 'id="login-aviso"' not in page
+
+
+@pytest.mark.parametrize("value", ["outra", "<script>alert(1)</script>", "Sua sessão foi hackeada", "SESSAO", ""])
+def test_notice_text_never_comes_from_the_url(anon, value):
+    r = anon.get("/login", params={"aviso": value})
+    assert r.status_code == 200 and 'id="login-aviso"' not in r.text
+    if value:
+        assert value not in r.text and "alert(1)" not in r.text
+
+
+def test_notice_is_hidden_when_a_login_error_is_shown(app, anon, test_password_hash):
+    add_user(app, test_password_hash)
+    r = anon.post("/login?aviso=sessao", data={"username": TEST_USER, "password": "errada"})
+    assert r.status_code == 401 and 'id="login-erro"' in r.text and 'id="login-aviso"' not in r.text

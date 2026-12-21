@@ -11,6 +11,7 @@
     <div class="brand">DARK <span>MEDIA</span> LAB</div>
     <div class="tag">Centro de operações de conteúdo</div>
     <h1>Entrar</h1>
+    {% if notice and not error %}<div class="flash notice" role="status" id="login-aviso">{{ notice }}</div>{% endif %}
     {% if error %}<div class="flash err" role="alert" id="login-erro">{{ error }}</div>{% endif %}
     <form method="post" action="/login" novalidate>
       <input type="hidden" name="next" value="{{ next }}">

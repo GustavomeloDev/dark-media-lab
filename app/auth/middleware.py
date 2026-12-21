@@ -5,6 +5,8 @@ nascem protegidas, e rotas inexistentes também levam ao login (sem revelar o 40
 
 - Sem sessão válida: GET/HEAD -> 303 para /login?next=<caminho>; demais métodos -> 303 para
   /login, sem executar nada (a requisição nem chega à rota).
+- Se havia um cookie de sessão (expirada ou revogada), o login mostra um aviso de texto fixo
+  (Etapa 3.4): `?aviso=sessao` (GET) ou `?aviso=sessao-acao` (alteração não executada).
 - Com sessão válida em /login -> 303 para /.
 - Respostas que passam por aqui (tudo menos /static) recebem `Cache-Control: no-store`.
 
@@ -29,6 +31,11 @@ PUBLIC_PREFIX = "/static/"
 NEXT_MAX = 2048
 _CONTROL = set(map(chr, range(32))) | {"\x7f"}
 _PATH_SAFE = string.ascii_letters + string.digits + "-._~!$&'()*+,;=:@/%"
+# Avisos da tela de login: a URL leva só o código; o texto é sempre um destes, fixo.
+NOTICES = {
+    "sessao": "Sua sessão terminou. Entre de novo para continuar.",
+    "sessao-acao": "Sua sessão terminou. Entre de novo; a última ação não foi executada.",
+}
 
 
 def safe_next(value) -> str:
@@ -61,6 +68,11 @@ def login_url(scope) -> str:
     query = scope.get("query_string", b"").decode("latin-1")
     target = path + (f"?{query}" if query else "")
     return f"{LOGIN_PATH}?{urlencode({'next': target})}" if safe_next(target) == target and target != "/" else LOGIN_PATH
+
+
+def with_notice(url: str, code: str) -> str:
+    assert code in NOTICES
+    return f"{url}{'&' if '?' in url else '?'}{urlencode({'aviso': code})}"
 
 
 def _no_store(send):
@@ -109,7 +121,10 @@ class AuthMiddleware:
                 return await _redirect("/", False, settings)(scope, receive, send)
             return await self.app(scope, receive, send)
         if user is None:
-            target = login_url(scope) if scope["method"] in ("GET", "HEAD") else LOGIN_PATH
+            reading = scope["method"] in ("GET", "HEAD")
+            target = login_url(scope) if reading else LOGIN_PATH
+            if token is not None:  # havia uma sessão, que terminou
+                target = with_notice(target, "sessao" if reading else "sessao-acao")
             return await _redirect(target, token is not None, settings)(scope, receive, send)
         scope.setdefault("state", {})["user"] = user
         await self.app(scope, receive, send)

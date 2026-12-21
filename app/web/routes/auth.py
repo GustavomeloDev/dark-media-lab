@@ -4,16 +4,18 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.login import ThrottlePolicy, attempt_login
-from app.auth.middleware import safe_next
+from app.auth.middleware import NOTICES, safe_next
 from app.auth.sessions import COOKIE_NAME, SessionPolicy, revoke_session
 from app.web.deps import form_data
 
 router = APIRouter()
 
 
-def _login_page(request: Request, next_url: str, username: str = "", error: str | None = None, status: int = 200):
+def _login_page(request: Request, next_url: str, username: str = "", error: str | None = None, status: int = 200,
+                notice: str | None = None):
     return request.app.state.templates.TemplateResponse(
-        request, "login.html", {"next": next_url, "username": username, "error": error}, status_code=status)
+        request, "login.html", {"next": next_url, "username": username, "error": error, "notice": notice},
+        status_code=status)
 
 
 def _cookie_args(request: Request) -> dict:
@@ -21,8 +23,9 @@ def _cookie_args(request: Request) -> dict:
 
 
 @router.get("/login")
-def login_form(request: Request, next: str = "/"):
-    return _login_page(request, safe_next(next))
+def login_form(request: Request, next: str = "/", aviso: str = ""):
+    # Só códigos conhecidos viram texto (fixo); nada da URL é exibido.
+    return _login_page(request, safe_next(next), notice=NOTICES.get(aviso))
 
 
 @router.post("/login")
