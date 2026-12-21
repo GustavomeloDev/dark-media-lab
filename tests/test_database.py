@@ -1,7 +1,10 @@
 """Migrações (Alembic), backup e restauração do SQLite."""
 import hashlib
+import os
 import shutil
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -85,11 +88,22 @@ def populate(p: Path, extra_title: str = "Pauta de teste") -> None:
 def make_legacy(p: Path, with_data: bool = True) -> Path:
     """Banco idêntico ao de uma instalação v0.1 (sem alembic_version)."""
     c = sqlite3.connect(p)
-    c.executescript((FIX / "schema_v0_1.sql").read_text())
+    c.executescript((FIX / "schema_v0_1.sql").read_text(encoding="utf-8"))
     c.close()
     if with_data:
         populate(p)
     return p
+
+
+def write_test_migration(versions: Path, rev: str, body: str, destructive="False", down="0001") -> Path:
+    """Grava uma revisão de teste. O texto tem acentos de propósito."""
+    f = versions / f"{rev}_teste.py"
+    f.write_text(
+        f'"""Migração de teste {rev}"""\nimport sqlalchemy as sa\nfrom alembic import op\n\n'
+        f'revision = "{rev}"\ndown_revision = "{down}"\nbranch_labels = None\ndepends_on = None\n'
+        f"destructive = {destructive}\n\n\ndef upgrade():\n{body}\n\n\ndef downgrade():\n    pass\n",
+        encoding="utf-8")  # Alembic/Python leem .py como UTF-8 (PEP 3120); nunca usar o padrão do SO
+    return f
 
 
 @pytest.fixture
@@ -100,11 +114,46 @@ def migdir(tmp_path, monkeypatch):
     monkeypatch.setattr(mig, "MIGRATIONS_DIR", d)
 
     def add(rev: str, body: str, destructive="False", down="0001"):
-        (d / "versions" / f"{rev}_teste.py").write_text(
-            f'"""Migração de teste {rev}"""\nimport sqlalchemy as sa\nfrom alembic import op\n\n'
-            f'revision = "{rev}"\ndown_revision = "{down}"\nbranch_labels = None\ndepends_on = None\n'
-            f"destructive = {destructive}\n\n\ndef upgrade():\n{body}\n\n\ndef downgrade():\n    pass\n")
+        return write_test_migration(d / "versions", rev, body, destructive, down)
     return add
+
+
+# ------------------------------------------- regressão: codificação das migrações de teste
+def test_generated_test_migration_is_strict_utf8_and_loads(migdir):
+    f = migdir("0002", '    op.execute("SELECT \'migração com acentuação\'")')
+    text = f.read_bytes().decode("utf-8", errors="strict")  # falha se não for UTF-8 válido
+    assert '"""Migração de teste 0002"""' in text and "acentuação" in text
+    compile(f.read_bytes(), str(f), "exec")  # o Python lê bytes de .py como UTF-8
+    assert mig.head_revision() == "0002"  # carregado pelo Alembic (onde o erro do Windows ocorria)
+
+
+def test_test_migration_loads_when_default_encoding_is_not_utf8(tmp_path):
+    """Roda o gerador num processo cuja codificação padrão NÃO é UTF-8 (ASCII no Linux,
+    página ANSI no Windows). Detecta a volta do bug mesmo numa máquina Linux com UTF-8."""
+    script = (  # só ASCII: com locale ASCII, argumentos não ASCII não são decodificáveis
+        "import locale, shutil, sys\n"
+        "from pathlib import Path\n"
+        "from alembic.config import Config\n"
+        "from alembic.script import ScriptDirectory\n"
+        "from tests.test_database import MIGRATIONS_SRC, write_test_migration\n"
+        "d = Path('migs')\n"
+        "shutil.copytree(MIGRATIONS_SRC, d, ignore=shutil.ignore_patterns('__pycache__'))\n"
+        "write_test_migration(d / 'versions', '0002', '    pass')\n"
+        "cfg = Config()\n"
+        "cfg.set_main_option('script_location', str(d.resolve()))\n"
+        "print(locale.getpreferredencoding(False), sys.flags.utf8_mode,\n"
+        "      ScriptDirectory.from_config(cfg).get_current_head())\n")
+    root = Path(__file__).resolve().parent.parent
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "PYTHONUTF8", "PYTHONIOENCODING"))}
+    env.update(PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", LC_ALL="C", LANG="C",
+               PYTHONPATH=os.pathsep.join(filter(None, [str(root), os.environ.get("PYTHONPATH", "")])))
+    r = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env, capture_output=True, timeout=120)
+    out, err = r.stdout.decode(errors="backslashreplace"), r.stderr.decode(errors="backslashreplace")
+    assert r.returncode == 0, err[-2000:]
+    encoding, utf8_mode, head = out.split()
+    assert utf8_mode == "0" and head == "0002", out
+    text = (tmp_path / "migs" / "versions" / "0002_teste.py").read_bytes().decode("utf-8", errors="strict")
+    assert "Migração de teste 0002" in text
 
 
 # ---------------------------------------------------------------- migrações
@@ -303,7 +352,7 @@ def _corrupt(src: Path, dst: Path) -> Path:
 
 def test_verify_rejects_invalid_files(live, tmp_path):
     txt = tmp_path / "texto.db"
-    txt.write_text("não sou sqlite")
+    txt.write_text("não sou sqlite", encoding="utf-8")
     empty = tmp_path / "vazio.db"
     empty.touch()
     other = tmp_path / "outro_app.db"
@@ -425,7 +474,7 @@ def test_database_page_backup_and_restore_flow(client, app, settings):
 
 def test_database_page_marks_invalid_backup_and_blocks_restore(client, settings):
     settings.backup_dir.mkdir(parents=True)
-    (settings.backup_dir / "dml-20260101-000000-000000-ruim.db").write_text("lixo")
+    (settings.backup_dir / "dml-20260101-000000-000000-ruim.db").write_text("lixo", encoding="utf-8")
     page = client.get("/database").text
     assert "inválido" in page and "restore?name=dml-20260101" not in page
     r = client.post("/database/restore", data={"name": "dml-20260101-000000-000000-ruim.db",
@@ -436,7 +485,7 @@ def test_database_page_marks_invalid_backup_and_blocks_restore(client, settings)
 
 def test_backup_to_bad_destination_shows_error(client, tmp_path):
     blocker = tmp_path / "arquivo"
-    blocker.write_text("x")
+    blocker.write_text("x", encoding="utf-8")
     r = client.post("/database/backup", data={"destino": str(blocker / "sub")})
     assert r.status_code == 303 and "err=" in r.headers["location"]
 

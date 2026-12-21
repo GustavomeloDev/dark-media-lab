@@ -19,9 +19,9 @@ def wiki_payload(base=100, recent=250, days=28):
 def mock_handler(request: httpx.Request) -> httpx.Response:
     host, path = request.url.host, request.url.path
     if host == "trends.google.com":
-        return httpx.Response(200, text=(FIX / "trends.xml").read_text())
+        return httpx.Response(200, text=(FIX / "trends.xml").read_text(encoding="utf-8"))
     if host == "news.google.com":
-        return httpx.Response(200, text=(FIX / "news.xml").read_text())
+        return httpx.Response(200, text=(FIX / "news.xml").read_text(encoding="utf-8"))
     if host == "wikimedia.org":
         if "Inexistente" in path:
             return httpx.Response(404, json={"title": "Not found"})
