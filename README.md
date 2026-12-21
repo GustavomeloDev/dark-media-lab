@@ -26,7 +26,19 @@ cp .env.example .env
 .venv/bin/python -m app
 ```
 
-Abra http://127.0.0.1:8000. Numa instalação nova, o banco (`data/dml.db`) é criado pelas migrações e os 3 canais iniciais são inseridos. O servidor escuta apenas em 127.0.0.1 (não há login: não exponha na rede).
+Abra http://127.0.0.1:8000. Numa instalação nova, o banco (`data/dml.db`) é criado pelas migrações e os 3 canais iniciais são inseridos.
+
+## Segurança local
+
+A aplicação **não tem login** e funciona **só no próprio computador**. Para isso:
+
+- `DML_HOST` só aceita `127.0.0.1` (padrão), `localhost` ou `::1`; qualquer outro valor (ex.: `0.0.0.0`) faz o servidor **recusar a inicialização**. Não há exceção.
+- Só são aceitas requisições com cabeçalho `Host` local (`127.0.0.1`, `localhost` ou `[::1]`, em qualquer porta). Isso bloqueia ataques de *DNS rebinding*.
+- Ações que alteram dados (POST/PUT/PATCH/DELETE) só são aceitas se o `Origin` — ou, na falta dele, o `Referer` — for a própria aplicação. Formulários enviados por outros sites recebem **403** e nada é alterado. Se aparecer esse erro ao usar a aplicação, abra-a pelo endereço local (ex.: http://127.0.0.1:8000) e verifique se alguma extensão do navegador remove esses cabeçalhos.
+- Cabeçalhos de segurança em todas as respostas: `X-Frame-Options: DENY`, `Content-Security-Policy` (scripts só do próprio servidor; não pode ser aberta dentro de outro site), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+- Importações (CSV de pautas, JSON de ganchos e roteiros): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
+
+Isso não substitui um login: qualquer pessoa ou programa com acesso ao seu computador consegue usar a aplicação e o banco. Autenticação está planejada (Etapa 3.2 em diante, `docs/PLANO.md`).
 
 No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python` (exemplos abaixo).
 
@@ -141,7 +153,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
-82 testes (50 da v0.1 + 32 de migração, backup e restauração).
+139 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 52 de segurança local).
 
 ## Status da v0.1 (MVP)
 

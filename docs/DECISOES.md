@@ -56,3 +56,21 @@ Digitar `RESTAURAR` (e marcar a caixa, na tela); backup `pre-restauracao` sempre
 **2026-12-21 · Sem rotação automática de backups.**
 Apagar backups automaticamente contraria a regra de não perder dados. O custo é espaço em disco; a limpeza fica manual.
 
+**2026-12-21 · Etapa 3.1: blindagem sem login antes de autenticação.**
+A aplicação já escutava só em 127.0.0.1, mas qualquer site aberto no navegador podia enviar formulários para ela (CSRF) e, sem checagem de `Host`, uma página externa podia ler respostas (DNS rebinding). As defesas desta etapa não exigem dependências nem migrações. A aplicação continua sem login e só local.
+
+**2026-12-21 · Inicialização recusada fora do loopback, sem exceção.**
+`DML_HOST` só aceita `127.0.0.1`, `localhost` ou `::1`, verificado em `python -m app` e em `create_app`, antes de abrir banco, logs ou porta. `DML_HOST`/`DML_PORT` passaram a ser lidos pelas configurações (também valem no `.env`). Sem login, não há uso seguro em rede.
+
+**2026-12-21 · `Host` aceito: 127.0.0.1, localhost e [::1].**
+`[::1]` foi incluído porque `::1` é um endereço de escuta permitido; sem ele, a aplicação iniciada em `::1` recusaria as próprias páginas. Middleware próprio, porque o `TrustedHostMiddleware` do Starlette não separa corretamente o host IPv6 entre colchetes.
+
+**2026-12-21 · Origem obrigatória em POST/PUT/PATCH/DELETE.**
+Esquema, host e porta do `Origin` (ou do `Referer`, se não houver `Origin`) precisam ser iguais aos da requisição. `Origin: null`, origem ausente ou inválida → 403, sem executar a ação. Navegadores modernos enviam `Origin` em todo POST; `Referrer-Policy: same-origin` mantém o `Referer` disponível como alternativa. Não substitui o token CSRF da Etapa 3.4, que virá junto com sessões.
+
+**2026-12-21 · CSP com `style-src 'unsafe-inline'`.**
+Os templates usam 92 atributos `style=`; removê-los fugiria do escopo. Scripts continuam restritos ao próprio servidor (`script-src 'self'`, sem inline), verificado em navegador nas 20 telas sem nenhuma violação.
+
+**2026-12-21 · Limite de 2 MB nas importações, sem ler além do limite.**
+O conteúdo importado (arquivo CSV ou JSON colado) tem limite exato de 2 × 1024 × 1024 bytes, verificado na rota. Antes disso, um middleware limita o corpo HTTP dessas rotas (recusa pelo `Content-Length` sem ler nada, ou interrompe a leitura ao passar do teto). O teto do formulário urlencoded é 3 × 2 MB porque cada byte do JSON pode virar `%XX`. O limite padrão do Starlette para campos de formulário (1 MB) foi elevado só nas rotas de importação de JSON; antes, JSON acima de ~1 MB já falhava com um erro 400 sem explicação.
+

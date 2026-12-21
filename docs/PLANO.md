@@ -12,6 +12,15 @@ Cada etapa termina com: testes passando, erros verificados, documentação atual
 | 4. Medição e aprendizado | YouTube Analytics (OAuth), importação de CSV de métricas do TikTok/Instagram, laboratório de testes A/B/C (uma variável por vez), relatórios semanais, calculadora de monetização com custos reais | Planejada |
 | 5. Distribuição autorizada | Publicação via APIs oficiais **após** auditoria dos apps, sempre com aprovação humana; adaptação por plataforma | Planejada |
 
+### Segurança local (Etapa 3 — autenticação e segurança)
+
+| Subetapa | Escopo | Estado |
+|---|---|---|
+| 3.1 Blindagem sem login | Inicialização recusada fora do loopback; `Host` só local; `Origin`/`Referer` obrigatórios e da própria aplicação em POST/PUT/PATCH/DELETE; cabeçalhos de segurança (CSP, X-Frame-Options, nosniff, Referrer-Policy); limite de 2 MB nas importações | ✅ Concluída — 139 testes |
+| 3.2–3.6 | Contas, login e sessões, token CSRF, reconfirmação em ações críticas, auditoria | Planejada (decisões pendentes) |
+
+A aplicação continua **sem login e só local**. A numeração da tabela acima é a do plano original.
+
 **Por que esta ordem:** sem métricas reais (etapa 4) não há como saber o que funciona; sem dados de concorrência (etapa 2) o score continua majoritariamente julgamento. Publicação automática fica por último porque é a de maior risco e a de menor ganho de tempo.
 
 ## B. Plano de 90 dias da operação
