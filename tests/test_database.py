@@ -26,6 +26,8 @@ from app.seed import seed_channels
 
 FIX = Path(__file__).parent / "fixtures"
 MIGRATIONS_SRC = Path(mig.__file__).resolve().parent.parent / "migrations"
+REAL_HEAD = mig.head_revision()  # revisão mais recente do projeto (antes de qualquer monkeypatch)
+TEST_REV = "9001"  # migrações de teste se encadeiam DEPOIS da revisão real mais recente
 
 
 # ---------------------------------------------------------------- utilitários
@@ -95,7 +97,7 @@ def make_legacy(p: Path, with_data: bool = True) -> Path:
     return p
 
 
-def write_test_migration(versions: Path, rev: str, body: str, destructive="False", down="0001") -> Path:
+def write_test_migration(versions: Path, rev: str, body: str, destructive="False", down=REAL_HEAD) -> Path:
     """Grava uma revisão de teste. O texto tem acentos de propósito."""
     f = versions / f"{rev}_teste.py"
     f.write_text(
@@ -113,18 +115,18 @@ def migdir(tmp_path, monkeypatch):
     shutil.copytree(MIGRATIONS_SRC, d, ignore=shutil.ignore_patterns("__pycache__"))
     monkeypatch.setattr(mig, "MIGRATIONS_DIR", d)
 
-    def add(rev: str, body: str, destructive="False", down="0001"):
+    def add(rev: str, body: str, destructive="False", down=REAL_HEAD):
         return write_test_migration(d / "versions", rev, body, destructive, down)
     return add
 
 
 # ------------------------------------------- regressão: codificação das migrações de teste
 def test_generated_test_migration_is_strict_utf8_and_loads(migdir):
-    f = migdir("0002", '    op.execute("SELECT \'migração com acentuação\'")')
+    f = migdir(TEST_REV, '    op.execute("SELECT \'migração com acentuação\'")')
     text = f.read_bytes().decode("utf-8", errors="strict")  # falha se não for UTF-8 válido
-    assert '"""Migração de teste 0002"""' in text and "acentuação" in text
+    assert f'"""Migração de teste {TEST_REV}"""' in text and "acentuação" in text
     compile(f.read_bytes(), str(f), "exec")  # o Python lê bytes de .py como UTF-8
-    assert mig.head_revision() == "0002"  # carregado pelo Alembic (onde o erro do Windows ocorria)
+    assert mig.head_revision() == TEST_REV  # carregado pelo Alembic (onde o erro do Windows ocorria)
 
 
 def test_test_migration_loads_when_default_encoding_is_not_utf8(tmp_path):
@@ -138,7 +140,7 @@ def test_test_migration_loads_when_default_encoding_is_not_utf8(tmp_path):
         "from tests.test_database import MIGRATIONS_SRC, write_test_migration\n"
         "d = Path('migs')\n"
         "shutil.copytree(MIGRATIONS_SRC, d, ignore=shutil.ignore_patterns('__pycache__'))\n"
-        "write_test_migration(d / 'versions', '0002', '    pass')\n"
+        "write_test_migration(d / 'versions', '9001', '    pass')\n"
         "cfg = Config()\n"
         "cfg.set_main_option('script_location', str(d.resolve()))\n"
         "print(locale.getpreferredencoding(False), sys.flags.utf8_mode,\n"
@@ -151,9 +153,9 @@ def test_test_migration_loads_when_default_encoding_is_not_utf8(tmp_path):
     out, err = r.stdout.decode(errors="backslashreplace"), r.stderr.decode(errors="backslashreplace")
     assert r.returncode == 0, err[-2000:]
     encoding, utf8_mode, head = out.split()
-    assert utf8_mode == "0" and head == "0002", out
-    text = (tmp_path / "migs" / "versions" / "0002_teste.py").read_bytes().decode("utf-8", errors="strict")
-    assert "Migração de teste 0002" in text
+    assert utf8_mode == "0" and head == TEST_REV, out
+    text = (tmp_path / "migs" / "versions" / f"{TEST_REV}_teste.py").read_bytes().decode("utf-8", errors="strict")
+    assert f"Migração de teste {TEST_REV}" in text
 
 
 # ---------------------------------------------------------------- migrações
@@ -185,13 +187,19 @@ def test_baseline_is_structurally_identical_to_v0_1(tmp_path):
     c.close()
 
 
-def test_existing_v0_1_database_is_stamped_without_losing_records(tmp_path):
+def test_existing_v0_1_database_needs_manual_migration_and_keeps_records(tmp_path):
+    """Com migrações além da linha de base, um banco v0.1 não é mais marcado sozinho na
+    inicialização: a aplicação recusa e o `migrar` marca + aplica tudo, com backup antes."""
     db = make_legacy(tmp_path / "dml.db")
-    before = dump(db)
+    before, h = dump(db), sha(db)
     assert sum(len(v) for v in before.values()) >= 6
-    state = mig.prepare_database(url(db), tmp_path / "bk")
-    assert state.kind == "atualizado" and revision(db) == mig.BASELINE
-    assert dump(db) == before, "nenhum registro pode mudar"
+    with pytest.raises(mig.DatabaseNotReady, match="migrar"):
+        mig.prepare_database(url(db), tmp_path / "bk")
+    assert sha(db) == h and not (tmp_path / "bk").exists(), "a inicialização não altera nada"
+    r = mig.migrate(url(db), tmp_path / "bk")
+    assert r["action"] == "migrado" and revision(db) == REAL_HEAD
+    after = dump(db)
+    assert after.pop("users") == [] and after == before, "nenhum registro muda; só a tabela users é criada"
     backups = bk.list_backups(tmp_path / "bk")
     assert len(backups) == 1 and backups[0].label == "antes-migracao" and backups[0].check.ok
     assert dump(backups[0].path) == before
@@ -200,13 +208,18 @@ def test_existing_v0_1_database_is_stamped_without_losing_records(tmp_path):
 
 def test_app_startup_on_existing_database_keeps_data(tmp_path):
     db = make_legacy(tmp_path / "dml.db")
-    before = dump(db)
+    before, h = dump(db), sha(db)
     s = Settings(database_url=url(db), log_dir=tmp_path / "logs", backup_dir=tmp_path / "bk", request_delay=0)
+    with pytest.raises(mig.DatabaseNotReady):
+        create_app(s)  # migração pendente: não inicia e não altera o banco
+    assert sha(db) == h
+    mig.migrate(url(db), tmp_path / "bk")
     client = TestClient(create_app(s), base_url="http://127.0.0.1:8000", follow_redirects=False)
     assert client.get("/pautas").status_code == 200
     assert "Pauta de teste" in client.get("/pautas").text
     client.app.state.db.engine.dispose()
-    assert dump(db) == before  # seed_channels não duplica: canais já existiam
+    after = dump(db)
+    assert after.pop("users") == [] and after == before  # seed_channels não duplica: canais já existiam
 
 
 def test_unknown_schema_is_refused_and_untouched(tmp_path):
@@ -237,11 +250,11 @@ def test_corrupted_file_is_reported_not_overwritten(tmp_path):
 def test_pending_migration_is_not_applied_at_startup(tmp_path, migdir):
     db = tmp_path / "dml.db"
     mig.migrate(url(db), None)
-    migdir("0002", '    op.add_column("pautas", sa.Column("extra", sa.Text(), nullable=True))')
+    migdir(TEST_REV, '    op.add_column("pautas", sa.Column("extra", sa.Text(), nullable=True))')
     h = sha(db)
     with pytest.raises(mig.DatabaseNotReady, match="migrar"):
         mig.prepare_database(url(db), tmp_path / "bk")
-    assert sha(db) == h and revision(db) == "0001"
+    assert sha(db) == h and revision(db) == REAL_HEAD
 
 
 def test_manual_migration_preserves_records_even_when_table_is_rebuilt(tmp_path, migdir):
@@ -250,10 +263,10 @@ def test_manual_migration_preserves_records_even_when_table_is_rebuilt(tmp_path,
     mig.migrate(url(db), None)
     populate(db)
     before = dump(db)
-    migdir("0002", '    with op.batch_alter_table("channels", recreate="always") as b:\n'
+    migdir(TEST_REV, '    with op.batch_alter_table("channels", recreate="always") as b:\n'
                    '        b.add_column(sa.Column("extra", sa.Text(), nullable=True))')
     r = mig.migrate(url(db), tmp_path / "bk")
-    assert r["action"] == "migrado" and revision(db) == "0002"
+    assert r["action"] == "migrado" and revision(db) == TEST_REV
     after = dump(db)
     for t, rows in before.items():
         if t != "channels":
@@ -268,14 +281,14 @@ def test_destructive_or_unclassified_migration_is_refused(tmp_path, migdir, flag
     db = tmp_path / "dml.db"
     mig.migrate(url(db), None)
     populate(db)
-    migdir("0002", '    op.drop_table("scenes")', destructive=flag)
+    migdir(TEST_REV, '    op.drop_table("scenes")', destructive=flag)
     h = sha(db)
     with pytest.raises(mig.DatabaseNotReady):
         mig.migrate(url(db), tmp_path / "bk")
     assert sha(db) == h and not (tmp_path / "bk").exists()
     if flag == "True":
         mig.migrate(url(db), tmp_path / "bk", allow_destructive=True)  # só com autorização explícita
-        assert revision(db) == "0002" and "scenes" not in dump(db)
+        assert revision(db) == TEST_REV and "scenes" not in dump(db)
 
 
 def test_failed_migration_is_rolled_back_entirely(tmp_path, migdir):
@@ -283,12 +296,12 @@ def test_failed_migration_is_rolled_back_entirely(tmp_path, migdir):
     mig.migrate(url(db), None)
     populate(db)
     before = dump(db)
-    migdir("0002", '    op.create_table("temp_x", sa.Column("id", sa.Integer, primary_key=True))\n'
+    migdir(TEST_REV, '    op.create_table("temp_x", sa.Column("id", sa.Integer, primary_key=True))\n'
                    '    op.execute("DELETE FROM hooks")\n'
                    '    raise RuntimeError("falha no meio da migração")')
     with pytest.raises(RuntimeError):
         mig.migrate(url(db), tmp_path / "bk")
-    assert revision(db) == "0001" and dump(db) == before and "temp_x" not in dump(db)
+    assert revision(db) == REAL_HEAD and dump(db) == before and "temp_x" not in dump(db)
 
 
 # ---------------------------------------------------------------- backup
@@ -381,7 +394,7 @@ def test_valid_restore_with_automatic_backup_before(live, tmp_path):
     populate(live, extra_title="Criada depois do backup")
     changed = dump(live)
     r = bk.restore_backup(snap.path, url(live), dest, "RESTAURAR")
-    assert dump(live) == expected and integrity(live) and revision(live) == "0001"
+    assert dump(live) == expected and integrity(live) and revision(live) == REAL_HEAD
     assert r.safety_backup.label == "pre-restauracao" and r.safety_backup.check.ok
     assert dump(r.safety_backup.path) == changed, "o estado anterior fica salvo"
     assert bk.verify_file(snap.path).ok

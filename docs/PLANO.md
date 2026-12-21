@@ -17,7 +17,8 @@ Cada etapa termina com: testes passando, erros verificados, documentação atual
 | Subetapa | Escopo | Estado |
 |---|---|---|
 | 3.1 Blindagem sem login | Inicialização recusada fora do loopback; `Host` só local; `Origin`/`Referer` obrigatórios e da própria aplicação em POST/PUT/PATCH/DELETE; cabeçalhos de segurança (CSP, X-Frame-Options, nosniff, Referrer-Policy); limite de 2 MB nas importações | ✅ Concluída — 139 testes |
-| 3.2–3.6 | Contas, login e sessões, token CSRF, reconfirmação em ações críticas, auditoria | Planejada (decisões pendentes) |
+| 3.2 Contas de usuário | Tabela `users` (migração 0002, só cria tabela); hash scrypt autodescritivo; um único administrador criado pelo terminal (`python -m app.auth criar-usuario`); sem login ainda | ✅ Concluída — 194 testes |
+| 3.3–3.6 | Login e sessões, token CSRF, reconfirmação em ações críticas, auditoria | Planejada |
 
 A aplicação continua **sem login e só local**. A numeração da tabela acima é a do plano original.
 
