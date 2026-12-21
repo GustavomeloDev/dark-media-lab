@@ -19,6 +19,7 @@ O pedido descreve uma operação de mídia com 3 canais faceless e 13 módulos. 
 |---|---|---|
 | Web/API | FastAPI + Jinja2 (HTML renderizado no servidor) | Sem build de front-end, roda em qualquer máquina, formulários simples e robustos. |
 | Banco | SQLite via SQLAlchemy 2 | Arquivo único, zero instalação; troca para PostgreSQL mudando `DML_DATABASE_URL`. |
+| Migrações e backup | Alembic + API de backup do SQLite (`app/dbtools/`) | Esquema versionado sem recriar o banco; backups consistentes e verificados (ver §5.1). |
 | Validação | Pydantic v2 | Toda entrada (formulário, CSV, JSON de IA) passa por esquema. |
 | Integrações | Módulos isolados em `app/integrations/` com contrato comum (`SignalData`, `CollectResult`) | Uma integração quebrada não derruba as outras; fácil adicionar fontes. |
 | IA | `anthropic` SDK (Claude), opcional | Saída estruturada por JSON Schema; sem chave, o sistema funciona em modo template/manual. |
@@ -62,6 +63,9 @@ dark-media-lab/
 │   ├── main.py              # fábrica da aplicação, filtros, tratamento de erros
 │   ├── config.py            # configurações (.env, prefixo DML_)
 │   ├── db.py / models.py    # banco e modelos
+│   ├── migrations/          # Alembic: env.py, script.py.mako, versions/0001_baseline_v0_1.py
+│   ├── dbtools/             # segurança do banco: migrations.py (estado/migrar), backup.py
+│   │                        # (backup/verificar/restaurar), __main__.py (CLI python -m app.dbtools)
 │   ├── schemas.py           # validação de formulários
 │   ├── seed.py              # 3 canais iniciais (dados, não código)
 │   ├── domain/              # regras puras, sem I/O (testáveis isoladamente)
@@ -77,9 +81,11 @@ dark-media-lab/
 │   │   └── llm.py           # Claude (opcional)
 │   ├── services/            # orquestração (radar, geração, persistência)
 │   └── web/                 # rotas, templates, CSS/JS
-├── tests/                   # 50 testes (domínio, integrações simuladas, fluxo web)
+├── tests/                   # 82 testes (domínio, integrações simuladas, fluxo web, banco)
+│   └── fixtures/schema_v0_1.sql  # esquema exato da v0.1, para simular bancos existentes
 ├── docs/                    # arquitetura, plano, decisões, modelo CSV
-├── data/  logs/             # banco SQLite e logs (fora do controle de versão)
+├── alembic.ini              # para o comando `alembic` (desenvolvimento)
+├── data/  logs/             # banco SQLite, data/backups/ e logs (fora do controle de versão)
 └── .env.example
 ```
 
@@ -104,7 +110,33 @@ Regras gravadas no domínio (e testadas):
 - `calendar_entry` → `aprovado/publicado` exige roteiro aprovado e título adaptado; `publicado` exige link real.
 - Título idêntico em duas plataformas da mesma pauta gera aviso (adaptar, não duplicar).
 
-Migrações: `create_all` no MVP. **Antes da primeira mudança de esquema com dados reais, adotar Alembic** (etapa 2).
+### 5.1 Migrações, backup e restauração (v0.2)
+
+**Migrações (Alembic).** `create_all` foi removido: o esquema só muda por arquivos em `app/migrations/versions/`. A revisão `0001` (linha de base) cria exatamente o esquema da v0.1 — verificado por comparação estrutural com o esquema extraído de um banco gerado pelo código da v0.1 (`tests/fixtures/schema_v0_1.sql`).
+
+Ao iniciar, `prepare_database()` classifica o banco e age assim:
+
+| Estado | Como é detectado | Ação automática |
+|---|---|---|
+| vazio | arquivo inexistente ou sem tabelas | cria pelo histórico de migrações |
+| legado (v0.1) | sem `alembic_version` e estrutura idêntica à linha de base | backup + `stamp 0001` (nenhuma tabela é tocada) |
+| atualizado | revisão = mais recente | nenhuma |
+| pendente | revisão conhecida, mas antiga | **nenhuma**: não inicia; pede `python -m app.dbtools migrar` |
+| desconhecido | estrutura diferente, revisão desconhecida ou arquivo ilegível | **nenhuma**: não inicia, banco intocado |
+
+A comparação de estrutura usa `PRAGMA table_info / foreign_key_list / index_list` (colunas, tipos, nulidade, padrões, chaves, índices), não o texto do SQL — não depende da versão do SQLAlchemy que criou o banco.
+
+Salvaguardas do `migrar`:
+- Cada migração declara `destructive = False | True`. Não classificada (`None`) → recusada; `True` → só com `--permitir-destrutiva`.
+- Backup verificado antes de qualquer alteração em banco com dados.
+- Conexão dedicada (`migration_engine`): chaves estrangeiras **desligadas** durante a migração (no modo batch o SQLite recria a tabela; com FKs ligadas, um `ON DELETE CASCADE` apagaria filhos) e **DDL transacional** (BEGIN manual): uma migração que falha no meio é desfeita por inteiro. Depois do commit, `PRAGMA foreign_key_check`.
+- O downgrade da linha de base é bloqueado; a reversão é feita por restauração de backup.
+
+**Backup.** `sqlite3.Connection.backup()` a partir de conexão somente leitura → arquivo temporário na pasta de destino → verificação completa → publicação com `os.link` (atômico, falha se o nome existir; em sistemas de arquivos sem hard link, cópia com abertura exclusiva `"xb"`). Nome: `dml-AAAAMMDD-HHMMSS-ffffff-rotulo.db`.
+
+**Verificação** (`verify_file`, sempre em modo somente leitura): cabeçalho `SQLite format 3`, `integrity_check` (ou `quick_check` na listagem), `foreign_key_check`, presença das 12 tabelas, revisão conhecida por este código (ou estrutura idêntica à v0.1), contagem de registros por tabela.
+
+**Restauração** (`restore_backup`): exige o texto `RESTAURAR` (e, na tela, uma caixa marcada) → verificação completa do backup → backup automático `pre-restauracao` do banco atual → cópia pela API de backup do SQLite para o arquivo em uso → verificação do resultado; se falhar, o banco anterior é reposto a partir do backup automático. Na tela, a restauração só aceita nomes de arquivo dentro da pasta de backups (sem caminhos), é recusada durante uma coleta do radar e descarta as conexões da aplicação antes e depois. Backup da v0.1 restaurado é marcado com a linha de base em seguida.
 
 ## 6. Fluxo de funcionamento
 
@@ -141,5 +173,7 @@ Migrações: `create_all` no MVP. **Antes da primeira mudança de esquema com da
 | Score editorial tratado como previsão | Decisões ruins | Texto explícito na interface; substituir julgamento por métricas reais quando o Analytics existir. |
 | Custos de IA/vídeo acima da receita | Prejuízo | Módulo de monetização com custos reais (etapa 4); começar com produção enxuta. |
 | SQLite com uso concorrente | Travamentos | Uso local mono-usuário; migrar para PostgreSQL se houver equipe. |
+| Perda ou corrupção do banco | Perda de pautas, roteiros e histórico | Backups verificados (tela/CLI), backup automático antes de migrar e de restaurar. Backup só é automático nesses dois momentos: faça backups regulares e guarde cópias fora do computador. |
+| Migração que altera dados | Perda de registros | Migrações nunca automáticas (exceto criar banco novo / marcar v0.1), classificação destrutiva obrigatória, FKs desligadas no batch, DDL transacional, backup prévio. |
 | Credenciais vazadas | Segurança | Só em `.env`/ambiente, `.env` no `.gitignore`, nunca no banco/tela. Servidor escuta só em 127.0.0.1. |
 | Aplicação sem login | Acesso indevido se exposta | Não expor na rede; autenticação antes de qualquer uso multiusuário (planejado). |

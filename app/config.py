@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'dml.db'}"
     timezone: str = "America/Sao_Paulo"
     log_dir: Path = BASE_DIR / "logs"
+    backup_dir: Path = BASE_DIR / "data" / "backups"  # backups do SQLite (fora do Git)
 
     # IA
     llm_provider: str = "none"  # "none" | "anthropic"

@@ -38,7 +38,7 @@ def mock_http():
 @pytest.fixture
 def settings(tmp_path):
     return Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", log_dir=tmp_path / "logs",
-                    request_delay=0, llm_provider="none")
+                    backup_dir=tmp_path / "backups", request_delay=0, llm_provider="none")
 
 
 @pytest.fixture

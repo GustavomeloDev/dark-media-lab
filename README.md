@@ -26,9 +26,110 @@ cp .env.example .env
 .venv/bin/python -m app
 ```
 
-Abra http://127.0.0.1:8000. O banco (`data/dml.db`) e os 3 canais iniciais são criados na primeira execução. O servidor escuta apenas em 127.0.0.1 (não há login: não exponha na rede).
+Abra http://127.0.0.1:8000. Numa instalação nova, o banco (`data/dml.db`) é criado pelas migrações e os 3 canais iniciais são inseridos. O servidor escuta apenas em 127.0.0.1 (não há login: não exponha na rede).
 
-No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python`.
+No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python` (exemplos abaixo).
+
+## Banco de dados: migrações, backup e restauração
+
+O esquema é controlado por **Alembic** (`app/migrations/`). Backups usam a **API de backup do SQLite** (cópia consistente mesmo com o banco aberto) e cada arquivo é verificado (`integrity_check`, chaves estrangeiras, tabelas, revisão) antes de ser aceito. Tudo também está na tela **Sistema → Banco de dados**.
+
+### Atualizar uma instalação existente (v0.1 → v0.2)
+
+O banco da v0.1 não tinha controle de versão. Ele **não é recriado**: só é marcado com a revisão `0001` (a linha de base, idêntica ao esquema da v0.1), depois de um backup automático.
+
+1. Pare o servidor.
+2. Atualize o código e instale a nova dependência (Alembic):
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+```
+
+3. Veja o estado do banco (só leitura):
+
+```bash
+.venv/bin/python -m app.dbtools status
+```
+
+4. Marque/migre (cria `data/backups/dml-…-antes-migracao.db` antes):
+
+```bash
+.venv/bin/python -m app.dbtools migrar
+```
+
+Windows (PowerShell ou CMD), mesmos passos:
+
+```bash
+.venv\Scripts\pip install -e ".[dev]"
+```
+
+```bash
+.venv\Scripts\python -m app.dbtools status
+```
+
+```bash
+.venv\Scripts\python -m app.dbtools migrar
+```
+
+O passo 4 é opcional para a v0.1: ao iniciar, a aplicação faz a mesma marcação sozinha (com backup), porque ela não altera nenhuma tabela. Já **migrações futuras nunca rodam sozinhas**: se houver migração pendente, o servidor não inicia e mostra o comando `migrar`. Migrações marcadas como destrutivas exigem `--permitir-destrutiva`; migrações sem classificação são recusadas.
+
+Se o banco tiver estrutura que o sistema não reconhece (tabelas a mais/a menos, revisão desconhecida, arquivo corrompido), nada é alterado e o servidor não inicia: rode `status` para ver o motivo.
+
+### Backups
+
+```bash
+.venv/bin/python -m app.dbtools backup
+```
+
+```bash
+.venv/bin/python -m app.dbtools backup --destino /caminho/para/pasta --rotulo antes-da-limpeza
+```
+
+```bash
+.venv/bin/python -m app.dbtools backups
+```
+
+```bash
+.venv/bin/python -m app.dbtools verificar data/backups/ARQUIVO.db
+```
+
+Windows: `.venv\Scripts\python -m app.dbtools backup --destino D:\Backups\dml`.
+
+- Nome único: `dml-AAAAMMDD-HHMMSS-microssegundos-rotulo.db`. O arquivo é gerado em temporário, verificado e só então publicado com uma operação que **falha se o nome já existir** — nenhum backup é sobrescrito.
+- Pasta padrão: `data/backups/` (mude com `DML_BACKUP_DIR` no `.env`). Backups ficam fora do Git.
+- Não há limpeza automática: apague backups antigos manualmente quando quiser.
+
+### Restaurar um backup
+
+Pela tela: **Banco de dados → Restaurar…** no backup desejado → confira a comparação de registros → marque a caixa e digite `RESTAURAR`.
+
+Pela linha de comando (pare o servidor antes):
+
+```bash
+.venv/bin/python -m app.dbtools restaurar data/backups/ARQUIVO.db
+```
+
+Windows:
+
+```bash
+.venv\Scripts\python -m app.dbtools restaurar data\backups\ARQUIVO.db
+```
+
+Garantias: o backup passa por verificação completa antes (arquivo inválido nunca é restaurado); um backup automático do banco atual (`…-pre-restauracao.db`) é criado antes da substituição; o resultado é verificado e, se falhar, o estado anterior é reposto. Para desfazer uma restauração, restaure o arquivo `pre-restauracao`.
+
+### Desenvolvimento: criar uma nova migração
+
+Depois de alterar `app/models.py`:
+
+```bash
+.venv/bin/alembic -x db_url=sqlite:///data/dev.db upgrade head
+```
+
+```bash
+.venv/bin/alembic -x db_url=sqlite:///data/dev.db revision --autogenerate -m "descricao curta"
+```
+
+Revise o arquivo gerado em `app/migrations/versions/` e defina `destructive = False` (só adiciona) ou `True` (remove/renomeia coluna ou tabela, muda tipo). O teste `test_head_schema_matches_sqlalchemy_models` falha se um modelo mudar sem migração.
 
 ### Ativar geração com Claude (opcional)
 
@@ -40,6 +141,8 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
+82 testes (50 da v0.1 + 32 de migração, backup e restauração).
+
 ## Status da v0.1 (MVP)
 
 **Funcionando (testado):**
@@ -50,5 +153,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 - Roteiros: 7 durações (15 s a 20 min) com batidas e orçamento de palavras; esqueleto, Claude ou JSON; editor de cenas (narração, texto na tela, motivo de retenção, prompts de imagem/vídeo, câmera, SFX, transição); checagens; aprovação com travas; export Markdown e SRT.
 - Calendário: visão mensal, item por plataforma com título/legenda adaptados, aviso de título duplicado, aprovação e registro de publicação manual.
 - Canais configuráveis (novo nicho sem código), página de integrações e logs.
+
+**v0.2 — segurança do banco (testado):** migrações Alembic com linha de base compatível com bancos da v0.1, inicialização que nunca aplica migração pendente sozinha, backups verificados com nome único, restauração com confirmação, backup prévio automático e reversão se o resultado falhar; tela "Banco de dados" e CLI `python -m app.dbtools`.
 
 **Depende de credencial ou da próxima etapa:** chamada real ao Claude (código pronto e testado com cliente simulado), YouTube Data/Analytics, TikTok/Instagram, ElevenLabs, geração de imagem/vídeo, analytics, monetização, publicação automática. Detalhes em `docs/ARQUITETURA.md §3`.
