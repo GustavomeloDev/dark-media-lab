@@ -13,11 +13,11 @@
 </div>
 
 <details {{ 'open' if not p.key_facts }}><summary>Editar pauta</summary>
-<form method="post" action="/pautas/{{ p.id }}" class="card">
+<form method="post" action="/pautas/{{ p.id }}" class="card">{{ csrf_input(request) }}
   {% set channels = channels %}{% include "_pauta_fields.html" %}
   <div class="spread" style="margin-top:16px"><button class="btn primary">Salvar</button></div>
 </form>
-<form method="post" action="/pautas/{{ p.id }}/delete" style="margin-top:8px"><button class="btn danger sm" data-confirm="Excluir a pauta e todos os ganchos/roteiros?">Excluir pauta</button></form>
+<form method="post" action="/pautas/{{ p.id }}/delete" style="margin-top:8px">{{ csrf_input(request) }}<button class="btn danger sm" data-confirm="Excluir a pauta e todos os ganchos/roteiros?">Excluir pauta</button></form>
 </details>
 
 <div class="grid g2" style="margin-top:16px">
@@ -31,9 +31,9 @@
     {% if p.sources %}<ul class="list-plain">{% for s in p.sources %}
       <li class="spread"><div><span class="badge">{{ E.SOURCE_KINDS[s.kind].split(' (')[0] }}</span> {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
         {% if s.note %}<div class="muted small">{{ s.note }}</div>{% endif %}</div>
-        <form method="post" action="/sources/{{ s.id }}/delete" class="inline"><button class="btn sm danger" data-confirm="Remover fonte?">×</button></form></li>{% endfor %}</ul>
+        <form method="post" action="/sources/{{ s.id }}/delete" class="inline">{{ csrf_input(request) }}<button class="btn sm danger" data-confirm="Remover fonte?">×</button></form></li>{% endfor %}</ul>
     {% else %}<div class="warnbox">Nenhuma fonte. Roteiros desta pauta não podem ser aprovados sem fonte.</div>{% endif %}
-    <form method="post" action="/pautas/{{ p.id }}/sources">
+    <form method="post" action="/pautas/{{ p.id }}/sources">{{ csrf_input(request) }}
       <div class="grid g2"><div><label>Título / referência</label><input type="text" name="title" required placeholder="Ex.: Jonas 1:3 (NVI) · ge.globo · artigo X"></div>
       <div><label>Tipo</label><select name="kind">{% for k,l in E.SOURCE_KINDS.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div></div>
       <label>URL (opcional para livros/escrituras)</label><input type="url" name="url" placeholder="https://...">
@@ -53,15 +53,15 @@
   {% for c in p.claims %}
     <tr><td>{{ c.text }}</td><td class="small">{{ E.CLAIM_KINDS[c.kind] }}</td>
       <td class="small">
-        <form method="post" action="/claims/{{ c.id }}/verify" class="row" style="gap:6px">
+        <form method="post" action="/claims/{{ c.id }}/verify" class="row" style="gap:6px">{{ csrf_input(request) }}
           <select name="source_id" style="width:180px"><option value="">— sem fonte —</option>{% for s in p.sources %}<option value="{{ s.id }}" {{ 'selected' if c.source_id==s.id }}>{{ s.title[:40] }}</option>{% endfor %}</select>
           <button class="btn sm {{ '' if c.verified else 'primary' }}">{{ 'Desmarcar' if c.verified else 'Marcar verificada' }}</button>
         </form></td>
       <td>{% if c.verified %}<span class="badge b-ok">verificada</span>{% else %}<span class="badge b-warn">pendente</span>{% endif %}</td>
-      <td><form method="post" action="/claims/{{ c.id }}/delete" class="inline"><button class="btn sm danger">×</button></form></td></tr>
+      <td><form method="post" action="/claims/{{ c.id }}/delete" class="inline">{{ csrf_input(request) }}<button class="btn sm danger">×</button></form></td></tr>
   {% endfor %}</table>
   {% else %}<div class="muted small">Nenhuma afirmação registrada. Roteiros gerados por IA enviam suas afirmações para cá automaticamente.</div>{% endif %}
-  <form method="post" action="/pautas/{{ p.id }}/claims" class="row" style="margin-top:12px;align-items:end">
+  <form method="post" action="/pautas/{{ p.id }}/claims" class="row" style="margin-top:12px;align-items:end">{{ csrf_input(request) }}
     <div style="flex:3"><label>Nova afirmação</label><input type="text" name="text" required></div>
     <div style="flex:1"><label>Tipo</label><select name="kind">{% for k,l in E.CLAIM_KINDS.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
     <div style="flex:1"><label>Fonte</label><select name="source_id"><option value="">—</option>{% for s in p.sources %}<option value="{{ s.id }}">{{ s.title[:40] }}</option>{% endfor %}</select></div>
@@ -80,7 +80,7 @@
     <h2>Calendário</h2>
     {% if entries %}<ul class="list-plain">{% for e in entries %}
       <li class="spread"><a href="/calendar/{{ e.id }}">{{ e.scheduled_at|dt }} · {{ E.PLATFORMS[e.platform] }}</a><span class="badge">{{ E.CALENDAR_STATUS[e.status] }}</span></li>{% endfor %}</ul>{% endif %}
-    <form method="post" action="/calendar/new">
+    <form method="post" action="/calendar/new">{{ csrf_input(request) }}
       <input type="hidden" name="pauta_id" value="{{ p.id }}">
       <div class="grid g3">
         <div><label>Plataforma</label><select name="platform">{% for k,l in E.PLATFORMS.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>

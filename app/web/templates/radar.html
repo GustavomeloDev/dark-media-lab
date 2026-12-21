@@ -4,7 +4,7 @@
 <div class="spread">
   <div><h1>Trend Radar</h1>
   <p class="sub">Sinais coletados de fontes reais. Um sinal não é uma oportunidade: avalie, escolha o canal e promova.</p></div>
-  <form method="post" action="/radar/collect" class="card tight">
+  <form method="post" action="/radar/collect" class="card tight">{{ csrf_input(request) }}
     <div class="row">
       {% for k, label in E.SIGNAL_SOURCES.items() %}<label class="check"><input type="checkbox" name="sources" value="{{ k }}" checked> {{ label }}</label>{% endfor %}
       <button class="btn primary" {{ "disabled" if running }}>Coletar agora</button>
@@ -44,11 +44,11 @@
       {% if s.matched_keywords %}<div class="muted">{{ s.matched_keywords|join(', ') }}</div>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
     <td>
       {% if s.status == 'novo' %}
-      <form method="post" action="/radar/signals/{{ s.id }}/promote" class="row" style="gap:6px">
+      <form method="post" action="/radar/signals/{{ s.id }}/promote" class="row" style="gap:6px">{{ csrf_input(request) }}
         <select name="channel_id" style="width:150px">{% for c in channels %}<option value="{{ c.id }}" {{ 'selected' if s.channel_id==c.id }}>{{ c.name }}</option>{% endfor %}</select>
         <button class="btn sm primary">Promover</button>
       </form>
-      <form method="post" action="/radar/signals/{{ s.id }}/discard" class="inline"><button class="btn sm" style="margin-top:6px">Descartar</button></form>
+      <form method="post" action="/radar/signals/{{ s.id }}/discard" class="inline">{{ csrf_input(request) }}<button class="btn sm" style="margin-top:6px">Descartar</button></form>
       {% else %}<span class="badge">{{ s.status }}</span>{% endif %}
     </td>
   </tr>

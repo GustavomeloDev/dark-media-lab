@@ -20,7 +20,7 @@
     {% for t, n in current.counts.items() %}<tr><td class="mono">{{ t }}</td><td>{{ n }}</td></tr>{% endfor %}</table></details>{% endif %}
   </div>
 
-  <form method="post" action="/database/backup" class="card"><h2>Criar backup</h2>
+  <form method="post" action="/database/backup" class="card">{{ csrf_input(request) }}<h2>Criar backup</h2>
     <label>Rótulo (opcional, entra no nome do arquivo)</label>
     <input type="text" name="rotulo" maxlength="40" placeholder="ex.: antes-da-limpeza">
     <label style="margin-top:10px">Pasta de destino (opcional)</label>

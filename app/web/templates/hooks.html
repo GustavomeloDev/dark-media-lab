@@ -8,7 +8,7 @@
 </div>
 
 <div class="grid g3">
-  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/template">
+  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/template">{{ csrf_input(request) }}
     <h2>Gerar por estruturas (sem IA)</h2>
     <p class="muted small">Reorganiza SEUS dados em 10 estruturas. Não inventa fatos — revise cada rascunho. Escreva o tema como sujeito (ex.: “a história de Jonas”).</p>
     <label>Tema</label><input type="text" name="tema" required value="{{ p.title }}">
@@ -22,19 +22,19 @@
     <h2>Gerar com IA</h2>
     {% if llm_enabled %}
       <p class="muted small">Envia canal, ângulo, fatos e fontes para o Claude e pede 10 ganchos em estruturas diferentes.</p>
-      <form method="post" action="/pautas/{{ p.id }}/hooks/ai"><button class="btn primary">Gerar 10 ganchos com Claude</button></form>
+      <form method="post" action="/pautas/{{ p.id }}/hooks/ai">{{ csrf_input(request) }}<button class="btn primary">Gerar 10 ganchos com Claude</button></form>
     {% else %}
       <p class="muted small">IA desativada. Copie o prompt, rode no assistente de sua preferência e cole a resposta JSON abaixo.</p>
       <div class="copybox"><textarea id="hooks-prompt" readonly>{{ prompt }}</textarea></div>
       <button class="btn sm" type="button" data-copy="#hooks-prompt">Copiar prompt</button>
     {% endif %}
-    <form method="post" action="/pautas/{{ p.id }}/hooks/import" style="margin-top:12px">
+    <form method="post" action="/pautas/{{ p.id }}/hooks/import" style="margin-top:12px">{{ csrf_input(request) }}
       <label>Colar resposta JSON</label><textarea name="payload" placeholder='{"hooks":[{"text":"...","structure":"pergunta"}]}' required></textarea>
       <button class="btn" style="margin-top:8px">Validar e importar</button>
     </form>
   </div>
 
-  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/manual">
+  <form class="card" method="post" action="/pautas/{{ p.id }}/hooks/manual">{{ csrf_input(request) }}
     <h2>Escrever manualmente</h2>
     <label>Gancho</label><textarea name="text" required></textarea>
     <label>Estrutura</label><select name="structure"><option value="manual">—</option>{% for k,v in structures.items() %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select>
@@ -51,11 +51,11 @@
       {% if h.selected %}<span class="badge b-acc">escolhido para o roteiro</span>{% endif %}
       {% if h.rating_total is not none %}<span class="badge b-ok">{{ h.rating_total }}/30</span>{% endif %}</div>
     <div class="row">
-      <form method="post" action="/hooks/{{ h.id }}/select" class="inline"><button class="btn sm">{{ 'Desmarcar' if h.selected else 'Escolher' }}</button></form>
-      <form method="post" action="/hooks/{{ h.id }}/delete" class="inline"><button class="btn sm danger">×</button></form>
+      <form method="post" action="/hooks/{{ h.id }}/select" class="inline">{{ csrf_input(request) }}<button class="btn sm">{{ 'Desmarcar' if h.selected else 'Escolher' }}</button></form>
+      <form method="post" action="/hooks/{{ h.id }}/delete" class="inline">{{ csrf_input(request) }}<button class="btn sm danger">×</button></form>
     </div>
   </div>
-  <form method="post" action="/hooks/{{ h.id }}/edit">
+  <form method="post" action="/hooks/{{ h.id }}/edit">{{ csrf_input(request) }}
     <input type="text" name="text" class="txt" value="{{ h.text }}" style="font-size:15px;font-weight:600;margin:8px 0">
     {% if h.lint_flags %}<div class="warnbox small"><ul>{% for fl in h.lint_flags %}<li>{{ fl }}</li>{% endfor %}</ul></div>{% endif %}
     <div class="ratings">

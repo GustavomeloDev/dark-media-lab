@@ -297,6 +297,8 @@ def test_cli_creates_admin(cli, ready_db, capsys, caplog):
     assert code == 0, out.err
     assert prompts == ["Senha: ", "Repita a senha: "]
     assert "Administrador 'admin' criado" in out.out
+    # Etapa 3.4: a mensagem antiga dizia que o login web ainda não existia.
+    assert "abra /login no navegador" in out.out and "ainda não existe" not in out.out
     assert users(ready_db) == [("admin", 1)]
     stored = query(ready_db, "SELECT password_hash FROM users")[0][0]
     # A senha e o hash não aparecem em lugar nenhum: saída, erros, logs e bytes do banco.

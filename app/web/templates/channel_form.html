@@ -2,7 +2,7 @@
 {% block title %}{{ ch.name if ch else 'Novo canal' }}{% endblock %}
 {% block content %}
 <h1>{{ ch.name if ch else 'Novo canal' }}</h1><p class="sub">Listas: um item por linha.</p>
-<form method="post" action="{{ '/channels/%d'|format(ch.id) if ch else '/channels/new' }}" class="card">
+<form method="post" action="{{ '/channels/%d'|format(ch.id) if ch else '/channels/new' }}" class="card">{{ csrf_input(request) }}
 <div class="grid g2">
   <div>
     <div class="grid g2"><div><label>Nome</label><input type="text" name="name" required value="{{ ch.name if ch else '' }}"></div>

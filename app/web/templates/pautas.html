@@ -30,7 +30,7 @@
 <div class="card" style="margin-top:20px">
   <h2>Importar pautas (CSV)</h2>
   <p class="muted small">Colunas: <span class="mono">canal_slug, titulo, angulo, formato, serie, prioridade, fatos</span> (fatos separados por “|”). Obrigatórias: canal_slug e titulo. Duplicadas (mesmo canal + título) são ignoradas.</p>
-  <form method="post" action="/pautas/import" enctype="multipart/form-data" class="row">
+  <form method="post" action="/pautas/import" enctype="multipart/form-data" class="row">{{ csrf_input(request) }}
     <input type="file" name="file" accept=".csv,text/csv" required><button class="btn">Importar</button>
   </form>
 </div>

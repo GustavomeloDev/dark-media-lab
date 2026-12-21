@@ -19,7 +19,8 @@ Cada etapa termina com: testes passando, erros verificados, documentação atual
 | 3.1 Blindagem sem login | Inicialização recusada fora do loopback; `Host` só local; `Origin`/`Referer` obrigatórios e da própria aplicação em POST/PUT/PATCH/DELETE; cabeçalhos de segurança (CSP, X-Frame-Options, nosniff, Referrer-Policy); limite de 2 MB nas importações | ✅ Concluída — 139 testes |
 | 3.2 Contas de usuário | Tabela `users` (migração 0002, só cria tabela); hash scrypt autodescritivo; um único administrador criado pelo terminal (`python -m app.auth criar-usuario`); sem login ainda | ✅ Concluída — 194 testes |
 | 3.3 Login e sessão | Login/logout; sessão por cookie (só o SHA-256 do token no banco; 8 h sem uso, 24 h no máximo); todas as rotas protegidas por middleware; limite de tentativas persistente (5 falhas/15 min → 15 min); migração 0003 (só cria tabelas) | ✅ Concluída — 313 testes |
-| 3.4–3.6 | Token CSRF, reconfirmação em ações críticas, auditoria e redefinição de senha | Planejada |
+| 3.4 Token CSRF | Token HMAC derivado da sessão em todos os formulários POST; validação central (dependência global) em POST/PUT/PATCH/DELETE; isenção única e testada do `POST /login`; logout exige token; 403 sem executar nada; aviso de sessão encerrada no login; sem migração | ✅ Concluída — 351 testes |
+| 3.5–3.6 | Reconfirmação em ações críticas, auditoria e redefinição de senha | Planejada |
 
 A aplicação exige **login** e continua **só local** (sem HTTPS). A numeração da tabela acima é a do plano original.
 

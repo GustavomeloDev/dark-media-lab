@@ -51,6 +51,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .btn.danger{color:var(--bad)}.btn.sm{padding:4px 9px;font-size:12px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .flash{padding:10px 14px;border-radius:8px;margin-bottom:16px;border:1px solid}
+.flash.notice{background:#2a2412;border-color:#6b5a22;color:#f0d98a}
 .flash.ok{background:#0f2219;border-color:#1f5c3c;color:#9be3bd}.flash.err{background:#2a1414;border-color:#6b2a2a;color:#f3b0b0}
 .list-plain{list-style:none;padding:0;margin:0}.list-plain li{padding:8px 0;border-bottom:1px solid var(--line)}
 .list-plain li:last-child{border-bottom:0}
