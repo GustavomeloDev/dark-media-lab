@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from app.auth.sessions import COOKIE_NAME, revoke_all_except
 from app.config import BASE_DIR
 from app.dbtools import backup as bk
 from app.dbtools import migrations as mig
@@ -95,8 +96,12 @@ async def restore_do(request: Request, settings=Depends(get_settings)):
         msg += f" O banco anterior foi salvo em {r.safety_backup.name}."
     state = mig.inspect_state(settings.database_url)
     if state.kind == "legado":
-        mig.migrate(settings.database_url, settings.backup_dir)
-        msg += " Backup da v0.1 marcado com a linha de base."
+        msg += " " + mig.legacy_result_message(mig.migrate(settings.database_url, settings.backup_dir))
+        state = mig.inspect_state(settings.database_url)
+    if state.kind == "atualizado":
+        # Sessões encerradas depois do backup não podem voltar a valer; a de quem restaurou continua.
+        with db.SessionLocal() as s:
+            revoke_all_except(s, request.app.state.clock(), keep_token=request.cookies.get(COOKIE_NAME))
     elif state.kind == "pendente":
         return redirect("/database", err=msg + " ATENÇÃO: o backup é de uma versão anterior. Pare o servidor e rode "
                                               "`python -m app.dbtools migrar`.")

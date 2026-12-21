@@ -1,16 +1,22 @@
 import json
+import secrets
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
+from app.auth.passwords import hash_password
+from app.auth.sessions import COOKIE_NAME, SessionPolicy, create_session
 from app.config import Settings
 from app.main import create_app
+from app.models import User
 
 FIX = Path(__file__).parent / "fixtures"
 # A aplicação só aceita Host local e, em POST, Origin/Referer da própria aplicação (app/security.py).
 BASE_URL = "http://127.0.0.1:8000"
+TEST_USER = "operador"
 
 
 def wiki_payload(base=100, recent=250, days=28):
@@ -31,6 +37,22 @@ def mock_handler(request: httpx.Request) -> httpx.Response:
     return httpx.Response(404)
 
 
+def _fingerprint(path: Path) -> str | None:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+@pytest.fixture(scope="session", autouse=True)
+def real_database_untouched():
+    """Garante que nenhum teste lê/grava o banco real nem os backups reais (conferido por hash)."""
+    from app.config import BASE_DIR
+    real_db, real_backups = BASE_DIR / "data" / "dml.db", BASE_DIR / "data" / "backups"
+    listing = lambda: sorted((p.name, _fingerprint(p)) for p in real_backups.glob("*")) if real_backups.exists() else None  # noqa: E731
+    before = (_fingerprint(real_db), listing())
+    yield
+    assert (_fingerprint(real_db), listing()) == before, "data/dml.db ou data/backups mudou durante os testes"
+
+
 @pytest.fixture
 def mock_http():
     with httpx.Client(transport=httpx.MockTransport(mock_handler)) as c:
@@ -48,9 +70,56 @@ def app(settings, mock_http):
     return create_app(settings, http_client=mock_http)
 
 
+# ---------------------------------------------------------------- login (Etapa 3.3)
+@pytest.fixture(scope="session")
+def test_password() -> str:
+    """Senha gerada a cada execução dos testes (nunca fixa no código)."""
+    return secrets.token_urlsafe(18)
+
+
+@pytest.fixture(scope="session")
+def test_password_hash(test_password) -> str:
+    return hash_password(test_password)  # um scrypt por execução, reaproveitado
+
+
+def add_user(app, password_hash: str, username: str = TEST_USER, active: bool = True) -> int:
+    with app.state.db.SessionLocal() as db:
+        user = User(username=username, password_hash=password_hash, is_active=active)
+        db.add(user)
+        db.commit()
+        return user.id
+
+
+def open_session(app, username: str = TEST_USER) -> str:
+    """Sessão criada pelo serviço (mesmo código do login), sem passar pelo scrypt."""
+    with app.state.db.SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == username))
+        return create_session(db, user, app.state.clock(), SessionPolicy.from_settings(app.state.settings))
+
+
+def make_client(app, token: str | None = None, origin: bool = True) -> TestClient:
+    c = TestClient(app, base_url=BASE_URL, headers={"Origin": BASE_URL} if origin else None, follow_redirects=False)
+    if token:
+        c.cookies.set(COOKIE_NAME, token)
+    return c
+
+
 @pytest.fixture
-def client(app):
-    return TestClient(app, base_url=BASE_URL, headers={"Origin": BASE_URL}, follow_redirects=False)
+def auth_token(app, test_password_hash) -> str:
+    add_user(app, test_password_hash)
+    return open_session(app)
+
+
+@pytest.fixture
+def client(app, auth_token):
+    """Cliente autenticado (sessão real no banco temporário) que envia Origin da aplicação."""
+    return make_client(app, auth_token)
+
+
+@pytest.fixture
+def anon(app):
+    """Cliente sem sessão (envia Origin da aplicação)."""
+    return make_client(app)
 
 
 @pytest.fixture

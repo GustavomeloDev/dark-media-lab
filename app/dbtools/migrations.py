@@ -189,6 +189,14 @@ def migrate(url: str, backup_dir: Path | None, allow_destructive: bool = False) 
     return {"action": "migrado", "revision": head_revision(), "backup": backup}
 
 
+def legacy_result_message(result: dict) -> str:
+    """Descreve o que `migrate` fez com um banco/backup da v0.1 (revisão resultante real)."""
+    if result.get("action") == "migrado":
+        return (f"Backup da v0.1 marcado com a linha de base ({BASELINE}) e atualizado até a revisão "
+                f"{result['revision']} (backup antes da migração: {result['backup'].path.name}).")
+    return f"Backup da v0.1 marcado com a linha de base (revisão {result.get('revision', BASELINE)})."
+
+
 def prepare_database(url: str, backup_dir: Path | None) -> DbState:
     """Chamado na inicialização. Só executa ações NÃO destrutivas:
     criar banco vazio e marcar banco v0.1 (com backup antes). Migrações pendentes

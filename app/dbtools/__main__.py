@@ -105,11 +105,27 @@ def cmd_restaurar(s, a):
     print(f"Restaurado com sucesso ({r.check.total_rows} registros).")
     st = mig.inspect_state(s.database_url)
     if st.kind == "legado":
-        mig.migrate(s.database_url, s.backup_dir)
-        print("Banco v0.1 marcado com a linha de base.")
+        print(mig.legacy_result_message(mig.migrate(s.database_url, s.backup_dir)))
+        st = mig.inspect_state(s.database_url)
+    if st.kind == "atualizado":
+        if n := _revoke_restored_sessions(s.database_url):
+            print(f"Sessões de login vindas do backup encerradas: {n}. Entre de novo na aplicação.")
     elif st.kind == "pendente":
         print("Este backup é de uma versão anterior: rode `python -m app.dbtools migrar`.")
     return 0
+
+
+def _revoke_restored_sessions(url: str) -> int:
+    """Sessões que estavam no backup não podem voltar a valer (podem ter sido encerradas depois)."""
+    from app.auth.sessions import revoke_all_except
+    from app.db import Database
+    from app.models import utcnow
+    db = Database(url)
+    try:
+        with db.SessionLocal() as session:
+            return revoke_all_except(session, utcnow())
+    finally:
+        db.engine.dispose()
 
 
 def main(argv=None) -> int:

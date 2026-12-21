@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -24,10 +23,13 @@ from app.dbtools.sqlite_util import DatabaseToolError, schema_signature
 from app.main import create_app
 from app.seed import seed_channels
 
+from .conftest import add_user, make_client, open_session
+
 FIX = Path(__file__).parent / "fixtures"
 MIGRATIONS_SRC = Path(mig.__file__).resolve().parent.parent / "migrations"
 REAL_HEAD = mig.head_revision()  # revisão mais recente do projeto (antes de qualquer monkeypatch)
 TEST_REV = "9001"  # migrações de teste se encadeiam DEPOIS da revisão real mais recente
+ADDED_TABLES = ("users", "sessions", "login_attempts")  # criadas pelas migrações 0002 e 0003
 
 
 # ---------------------------------------------------------------- utilitários
@@ -199,14 +201,15 @@ def test_existing_v0_1_database_needs_manual_migration_and_keeps_records(tmp_pat
     r = mig.migrate(url(db), tmp_path / "bk")
     assert r["action"] == "migrado" and revision(db) == REAL_HEAD
     after = dump(db)
-    assert after.pop("users") == [] and after == before, "nenhum registro muda; só a tabela users é criada"
+    assert [after.pop(t) for t in ADDED_TABLES] == [[], [], []]
+    assert after == before, "nenhum registro muda; só as tabelas novas (vazias) são criadas"
     backups = bk.list_backups(tmp_path / "bk")
     assert len(backups) == 1 and backups[0].label == "antes-migracao" and backups[0].check.ok
     assert dump(backups[0].path) == before
     assert integrity(db)
 
 
-def test_app_startup_on_existing_database_keeps_data(tmp_path):
+def test_app_startup_on_existing_database_keeps_data(tmp_path, test_password_hash):
     db = make_legacy(tmp_path / "dml.db")
     before, h = dump(db), sha(db)
     s = Settings(database_url=url(db), log_dir=tmp_path / "logs", backup_dir=tmp_path / "bk", request_delay=0)
@@ -214,12 +217,15 @@ def test_app_startup_on_existing_database_keeps_data(tmp_path):
         create_app(s)  # migração pendente: não inicia e não altera o banco
     assert sha(db) == h
     mig.migrate(url(db), tmp_path / "bk")
-    client = TestClient(create_app(s), base_url="http://127.0.0.1:8000", follow_redirects=False)
+    app = create_app(s)
+    add_user(app, test_password_hash)
+    client = make_client(app, open_session(app))
     assert client.get("/pautas").status_code == 200
     assert "Pauta de teste" in client.get("/pautas").text
     client.app.state.db.engine.dispose()
     after = dump(db)
-    assert after.pop("users") == [] and after == before  # seed_channels não duplica: canais já existiam
+    assert len(after.pop("users")) == 1 and len(after.pop("sessions")) == 1 and after.pop("login_attempts") == []
+    assert after == before  # seed_channels não duplica: canais já existiam
 
 
 def test_unknown_schema_is_refused_and_untouched(tmp_path):

@@ -5,6 +5,7 @@ Todos os testes usam bancos temporários (tmp_path). Nenhum toca data/dml.db.
 import base64
 import hashlib
 import logging
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -363,26 +364,31 @@ def test_cli_refuses_database_with_pending_migration(tmp_path, monkeypatch, caps
 
 
 # ---------------------------------------------------------------- migração 0002
-def test_head_is_0002():
-    assert mig.head_revision() == "0002"
+def upgrade_to(db: Path, rev: str) -> None:
+    mig._run(url(db), lambda cfg: command.upgrade(cfg, rev))
+
+
+def test_0002_follows_0001_in_the_revision_chain():
+    chain = [r.revision for r in mig.script_directory().walk_revisions("base", "heads")][::-1]
+    assert chain[:2] == ["0001", "0002"] and chain[-1] == mig.head_revision()
 
 
 def test_upgrade_from_0001_preserves_records_and_only_adds_users(tmp_path):
     db = make_rev_0001(tmp_path / "v02.db")
     before = dump(db)
     assert revision(db) == "0001" and sum(len(v) for v in before.values()) >= 6
-    tables_before = set(signature(db))
+    copy = tmp_path / "copia-0001.db"
+    shutil.copyfile(db, copy)
 
-    r = mig.migrate(url(db), tmp_path / "bk")
+    upgrade_to(db, "0002")
 
-    assert r["action"] == "migrado" and revision(db) == "0002"
-    assert r["backup"] is not None and r["backup"].path.exists()
+    assert revision(db) == "0002"
     after = dump(db)
     assert after.pop("users") == []
     assert after == before, "nenhum registro existente pode mudar"
     # Estrutura: as tabelas antigas ficam idênticas; só users é nova.
-    sig_before, sig_after = signature(r["backup"].path), signature(db)
-    assert set(sig_after) - set(sig_before) == {"users"} and set(sig_before) == tables_before
+    sig_before, sig_after = signature(copy), signature(db)
+    assert set(sig_after) - set(sig_before) == {"users"}
     assert {t: sig_after[t] for t in sig_before} == sig_before
     assert query(db, "PRAGMA integrity_check") == [("ok",)]
 
@@ -400,7 +406,7 @@ def test_final_schema_matches_models(tmp_path):
 
 def test_downgrade_of_0002_is_blocked_and_changes_nothing(tmp_path):
     db = make_rev_0001(tmp_path / "v02.db")
-    mig.migrate(url(db), tmp_path / "bk")
+    upgrade_to(db, "0002")
     before = dump(db)
     with pytest.raises(NotImplementedError, match="restauração de backup"):
         mig._run(url(db), lambda cfg: command.downgrade(cfg, "0001"))
@@ -419,7 +425,7 @@ def test_startup_refuses_pending_0002_without_touching_database(tmp_path):
     assert not (tmp_path / "bk").exists(), "a inicialização não faz backup nem migra"
 
 
-def test_database_page_shows_updated_at_0002_on_new_database(client):
+def test_database_page_shows_updated_at_head_on_new_database(client):
     r = client.get("/database")
     assert r.status_code == 200
-    assert "Atualizado" in r.text and "0002" in r.text
+    assert "Atualizado" in r.text and mig.head_revision() in r.text

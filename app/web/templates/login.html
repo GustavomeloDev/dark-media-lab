@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Dark Media Lab</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="login-page">
+<main class="login-wrap">
+  <div class="card login-card">
+    <div class="brand">DARK <span>MEDIA</span> LAB</div>
+    <div class="tag">Centro de operações de conteúdo</div>
+    <h1>Entrar</h1>
+    {% if error %}<div class="flash err" role="alert" id="login-erro">{{ error }}</div>{% endif %}
+    <form method="post" action="/login" novalidate>
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="username">Usuário</label>
+      <input type="text" id="username" name="username" value="{{ username }}" autocomplete="username"
+             autocapitalize="none" spellcheck="false" maxlength="64" required autofocus
+             {% if error %}aria-describedby="login-erro" aria-invalid="true"{% endif %}>
+      <label for="password">Senha</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" maxlength="256" required
+             {% if error %}aria-describedby="login-erro" aria-invalid="true"{% endif %}>
+      <button class="btn primary login-btn" type="submit">Entrar</button>
+    </form>
+    <p class="muted small login-note">Acesso apenas neste computador. Esqueceu a senha? A redefinição ainda não está disponível.</p>
+  </div>
+</main>
+</body>
+</html>

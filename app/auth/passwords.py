@@ -93,12 +93,17 @@ def _dummy_hash() -> str:
     return hash_password(secrets.token_urlsafe(24))
 
 
+def _acceptable(password) -> bool:
+    return isinstance(password, str) and 0 < len(password) <= MAX_PASSWORD
+
+
 def verify_password_or_dummy(password: str, stored: str | None) -> bool:
-    """Para o login (Etapa 3.3): quando o usuário não existe (`stored` é None), executa uma
-    verificação de custo equivalente contra um hash descartável e retorna False, para que o
-    tempo de resposta não revele se o nome de usuário existe."""
-    if stored is None:
-        verify_password(password if isinstance(password, str) and password else "x", _dummy_hash())
+    """Para o login: SEMPRE executa exatamente um scrypt com os parâmetros atuais, para que o
+    tempo de resposta não revele se o nome existe. Usuário inexistente (`stored` None), hash
+    guardado malformado ou senha vazia/longa demais: verificação contra um hash descartável e
+    False. Assim uma senha vazia também não distingue usuário existente de inexistente."""
+    if stored is None or not _acceptable(password) or _parse(stored) is None:
+        verify_password(password if _acceptable(password) else "x", _dummy_hash())
         return False
     return verify_password(password, stored)
 

@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.config import Settings
@@ -15,7 +14,7 @@ from app.main import create_app
 from app.models import Hook, Pauta
 from app.security import MAX_IMPORT_BYTES, UnsafeBindError
 
-from .conftest import BASE_URL
+from .conftest import BASE_URL, make_client
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_HEADERS = {
@@ -35,9 +34,9 @@ def new_pauta(title="Pauta blindagem"):
 
 
 @pytest.fixture
-def bare(app):
-    """Cliente de teste com host válido, mas SEM Origin/Referer automáticos."""
-    return TestClient(app, base_url=BASE_URL, follow_redirects=False)
+def bare(app, auth_token):
+    """Cliente de teste com host válido e sessão, mas SEM Origin/Referer automáticos."""
+    return make_client(app, auth_token, origin=False)
 
 
 def assert_security_headers(r):
@@ -223,19 +222,32 @@ def asgi_call(app, method, path, headers, chunks=(), counter=None):
 LOCAL = [(b"host", b"127.0.0.1:8000"), (b"origin", b"http://127.0.0.1:8000")]
 
 
-def test_declared_oversized_body_is_rejected_without_reading_it(app):
-    headers = LOCAL + [(b"content-type", b"multipart/form-data; boundary=x"), (b"content-length", b"999999999")]
+def session_cookie(token: str) -> list[tuple[bytes, bytes]]:
+    return [(b"cookie", f"dml_session={token}".encode("ascii"))]
+
+
+def test_declared_oversized_body_is_rejected_without_reading_it(app, auth_token):
+    headers = LOCAL + session_cookie(auth_token) + [(b"content-type", b"multipart/form-data; boundary=x"),
+                                                     (b"content-length", b"999999999")]
     status, _, counter = asgi_call(app, "POST", "/pautas/import", headers, chunks=[b"x" * 1024] * 10)
     assert status == 413 and counter["reads"] == 0
 
 
-def test_streamed_oversized_body_stops_reading_after_limit(app):
+def test_streamed_oversized_body_stops_reading_after_limit(app, auth_token):
     chunk = b"x" * (256 * 1024)
     chunks = [chunk] * 40  # 10 MB sem Content-Length
-    headers = LOCAL + [(b"content-type", b"multipart/form-data; boundary=x")]
+    headers = LOCAL + session_cookie(auth_token) + [(b"content-type", b"multipart/form-data; boundary=x")]
     status, _, counter = asgi_call(app, "POST", "/pautas/import", headers, chunks=chunks)
     limit_chunks = (MAX_IMPORT_BYTES + 64 * 1024) // len(chunk) + 1
     assert status == 413 and counter["reads"] <= limit_chunks < len(chunks)
+
+
+def test_upload_without_login_is_redirected_without_reading_body(app):
+    """Etapa 3.3: sem sessão, a importação nem chega a ler o corpo."""
+    chunks = [b"x" * 1024] * 10
+    headers = LOCAL + [(b"content-type", b"multipart/form-data; boundary=x")]
+    status, sent_headers, counter = asgi_call(app, "POST", "/pautas/import", headers, chunks=chunks)
+    assert status == 303 and sent_headers[b"location"] == b"/login" and counter["reads"] == 0
 
 
 # ---------------------------------------------------------------- 6. banco de dados

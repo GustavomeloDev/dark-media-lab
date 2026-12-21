@@ -30,7 +30,7 @@ Abra http://127.0.0.1:8000. Numa instalação nova, o banco (`data/dml.db`) é c
 
 ## Segurança local
 
-A aplicação **não tem login** e funciona **só no próprio computador**. Para isso:
+A aplicação exige **login** (Etapa 3.3) e funciona **só no próprio computador**. Para isso:
 
 - `DML_HOST` só aceita `127.0.0.1` (padrão), `localhost` ou `::1`; qualquer outro valor (ex.: `0.0.0.0`) faz o servidor **recusar a inicialização**. Não há exceção.
 - Só são aceitas requisições com cabeçalho `Host` local (`127.0.0.1`, `localhost` ou `[::1]`, em qualquer porta). Isso bloqueia ataques de *DNS rebinding*.
@@ -38,11 +38,31 @@ A aplicação **não tem login** e funciona **só no próprio computador**. Para
 - Cabeçalhos de segurança em todas as respostas: `X-Frame-Options: DENY`, `Content-Security-Policy` (scripts só do próprio servidor; não pode ser aberta dentro de outro site), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - Importações (CSV de pautas, JSON de ganchos e roteiros): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
 
-Isso não substitui um login: qualquer pessoa ou programa com acesso ao seu computador consegue usar a aplicação e o banco. O login está planejado (Etapa 3.3 em diante, `docs/PLANO.md`).
+### Login e sessão (Etapa 3.3)
+
+Todas as páginas exigem login, menos `/login` e os arquivos de `/static/`. Sem sessão válida, abrir uma página leva ao login e, depois de entrar, de volta a ela; envios de formulário sem sessão são recusados (vão para o login sem executar nada). O botão **Sair** (no menu lateral) encerra a sessão no servidor.
+
+- **Sessão:** cookie `dml_session` (HttpOnly, SameSite=Strict, apagado ao fechar o navegador). O banco guarda só o SHA-256 do token. A sessão expira após **8 h sem uso** ou **24 h desde o login**, o que vier primeiro.
+- **Limite de tentativas:** **5 falhas em 15 min** para o mesmo nome bloqueiam esse nome por **15 min** (contados da falha que atingiu o limite). Vale também para nomes que não existem; tentativas durante o bloqueio não verificam a senha nem estendem o prazo; um login certo zera a contagem. O bloqueio sobrevive a reinícios.
+- A mensagem de erro é a mesma para usuário inexistente, senha errada ou conta inativa.
+- Páginas com login não ficam em cache (`Cache-Control: no-store`).
+
+Variáveis (no `.env`; valor inválido ou fora do intervalo volta ao padrão, com aviso no log):
+
+| Variável | Padrão | Intervalo |
+|---|---|---|
+| `DML_SESSION_IDLE_HOURS` | 8 | 1–168 |
+| `DML_SESSION_MAX_HOURS` | 24 | 1–168 |
+| `DML_LOGIN_MAX_FAILURES` | 5 | 1–20 |
+| `DML_LOGIN_WINDOW_MINUTES` | 15 | 1–1440 |
+| `DML_LOGIN_LOCK_MINUTES` | 15 | 1–1440 |
+| `DML_COOKIE_SECURE` | false | true/false (true só com HTTPS) |
+
+**Avisos:** sem HTTPS, a aplicação continua restrita a `127.0.0.1`; não a exponha na rede. Guarde a senha num gerenciador de senhas: **a redefinição de senha só chega na Etapa 3.6**. Restaurar um backup encerra as sessões que vieram dele (só a de quem restaurou pela tela continua).
 
 ### Conta de administrador (Etapa 3.2)
 
-A conta é criada **só pelo terminal**. **O login na interface web ainda não existe**: por enquanto a conta só fica guardada, pronta para a próxima etapa.
+A conta é criada **só pelo terminal** e usada para entrar na interface web (`/login`).
 
 ```bash
 .venv/bin/python -m app.auth criar-usuario --usuario admin
@@ -69,7 +89,7 @@ O esquema é controlado por **Alembic** (`app/migrations/`). Backups usam a **AP
 
 ### Atualizar uma instalação existente
 
-O banco **não é recriado**. Um banco da v0.1 (sem controle de versão) é marcado com a revisão `0001` (a linha de base, idêntica ao esquema da v0.1); depois as migrações pendentes são aplicadas. A revisão `0002` (Etapa 3.2) só cria a tabela `users`, sem alterar nenhuma tabela ou registro existente. Um backup verificado é feito antes de tudo.
+O banco **não é recriado**. Um banco da v0.1 (sem controle de versão) é marcado com a revisão `0001` (a linha de base, idêntica ao esquema da v0.1); depois as migrações pendentes são aplicadas. As revisões `0002` (Etapa 3.2, tabela `users`) e `0003` (Etapa 3.3, tabelas `sessions` e `login_attempts`) só criam tabelas, sem alterar nenhuma tabela ou registro existente. Um backup verificado é feito antes de tudo.
 
 1. Pare o servidor.
 2. Atualize o código e instale a nova dependência (Alembic):
@@ -104,7 +124,7 @@ Windows (PowerShell ou CMD), mesmos passos:
 .venv\Scripts\python -m app.dbtools migrar
 ```
 
-**O passo 4 é obrigatório depois de atualizar para a Etapa 3.2:** migrações nunca rodam sozinhas. Enquanto houver migração pendente (como a `0002`), o servidor não inicia, não altera o banco e mostra o comando `migrar`. Migrações marcadas como destrutivas exigem `--permitir-destrutiva`; migrações sem classificação são recusadas.
+**O passo 4 é obrigatório depois de atualizar para a Etapa 3.3:** migrações nunca rodam sozinhas. Enquanto houver migração pendente (como a `0003`), o servidor não inicia, não altera o banco e mostra o comando `migrar`. Migrações marcadas como destrutivas exigem `--permitir-destrutiva`; migrações sem classificação são recusadas.
 
 Se o banco tiver estrutura que o sistema não reconhece (tabelas a mais/a menos, revisão desconhecida, arquivo corrompido), nada é alterado e o servidor não inicia: rode `status` para ver o motivo.
 
@@ -174,7 +194,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
-194 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 52 de segurança local, 55 de contas de usuário).
+313 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 

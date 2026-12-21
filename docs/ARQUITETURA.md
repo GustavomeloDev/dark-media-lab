@@ -176,4 +176,4 @@ Salvaguardas do `migrar`:
 | Perda ou corrupção do banco | Perda de pautas, roteiros e histórico | Backups verificados (tela/CLI), backup automático antes de migrar e de restaurar. Backup só é automático nesses dois momentos: faça backups regulares e guarde cópias fora do computador. |
 | Migração que altera dados | Perda de registros | Migrações nunca automáticas (exceto criar banco novo / marcar v0.1), classificação destrutiva obrigatória, FKs desligadas no batch, DDL transacional, backup prévio. |
 | Credenciais vazadas | Segurança | Só em `.env`/ambiente, `.env` no `.gitignore`, nunca no banco/tela. Servidor escuta só em 127.0.0.1. |
-| Aplicação sem login | Acesso indevido se exposta | Não expor na rede; autenticação antes de qualquer uso multiusuário (planejado). |
+| Aplicação sem HTTPS | Senha e cookie trafegam sem criptografia se expostos | Só escuta em 127.0.0.1 (recusa outro endereço); login e sessão desde a Etapa 3.3. |

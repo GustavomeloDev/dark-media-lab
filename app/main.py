@@ -15,10 +15,12 @@ from app.dbtools.migrations import prepare_database
 from app.dbtools.sqlite_util import human_size
 from app.domain import enums
 from app.domain.scoring import CRITERIA
+from app.auth.middleware import AuthMiddleware
 from app.logging_setup import setup_logging
+from app.models import utcnow
 from app.security import ensure_loopback_bind, install as install_security
 from app.seed import seed_channels
-from app.web.routes import calendar, channels, dashboard, database, hooks, pautas, radar, scripts, settings as settings_routes
+from app.web.routes import auth, calendar, channels, dashboard, database, hooks, pautas, radar, scripts, settings as settings_routes
 
 WEB = Path(__file__).parent / "web"
 log = logging.getLogger(__name__)
@@ -28,13 +30,14 @@ def _dt(value: datetime | None, fmt: str = "%d/%m/%Y %H:%M") -> str:
     return value.strftime(fmt) if value else "—"
 
 
-def create_app(settings: Settings | None = None, http_client=None) -> FastAPI:
+def create_app(settings: Settings | None = None, http_client=None, clock=None) -> FastAPI:
     settings = settings or get_settings()
     ensure_loopback_bind(settings.host)  # antes de qualquer acesso a logs ou banco
     setup_logging(settings.log_dir)
     app = FastAPI(title="Dark Media Lab", docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.http_client = http_client  # injetável em testes
+    app.state.clock = clock or utcnow  # relógio (UTC) de sessões e tentativas; injetável em testes
     # Cria banco novo ou marca banco da v0.1; migrações pendentes exigem comando manual
     # (python -m app.dbtools migrar) e impedem a inicialização com mensagem clara.
     prepare_database(settings.database_url, settings.backup_dir)
@@ -49,9 +52,10 @@ def create_app(settings: Settings | None = None, http_client=None) -> FastAPI:
     templates.env.globals.update(E=enums, CRITERIA=CRITERIA, settings=settings)
     app.state.templates = templates
     app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
-    install_security(app)  # host, origem, limite de importação e cabeçalhos de segurança
+    # Ordem (de fora para dentro): cabeçalhos -> host -> origem -> login -> limite de corpo -> rotas.
+    install_security(app, auth=AuthMiddleware)
 
-    for r in (dashboard, radar, pautas, hooks, scripts, calendar, channels, settings_routes, database):
+    for r in (auth, dashboard, radar, pautas, hooks, scripts, calendar, channels, settings_routes, database):
         app.include_router(r.router)
 
     @app.exception_handler(StarletteHTTPException)

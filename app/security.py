@@ -1,7 +1,8 @@
-"""Blindagem da aplicação local (sem login).
+"""Blindagem da aplicação local (Etapa 3.1).
 
-O DARK MEDIA LAB não tem autenticação: só pode escutar no próprio computador e só aceita
-requisições que comprovadamente vêm das suas próprias páginas.
+O DARK MEDIA LAB funciona sem HTTPS: só pode escutar no próprio computador e só aceita
+requisições que comprovadamente vêm das suas próprias páginas. O login (Etapa 3.3) fica em
+app/auth/middleware.py e é instalado por `install(app, auth=...)`.
 
 - `ensure_loopback_bind`: recusa iniciar escutando fora do loopback.
 - `SecurityHeadersMiddleware`: cabeçalhos de segurança em todas as respostas.
@@ -50,7 +51,7 @@ def ensure_loopback_bind(host: str) -> None:
     h = (host or "").strip().lower()
     if h not in LOOPBACK_BIND:
         raise UnsafeBindError(
-            f"DML_HOST={host!r} não é permitido. O DARK MEDIA LAB não tem login e só pode escutar "
+            f"DML_HOST={host!r} não é permitido. O DARK MEDIA LAB funciona sem HTTPS e só pode escutar "
             "no próprio computador: use 127.0.0.1, localhost ou ::1.")
 
 
@@ -207,9 +208,14 @@ class BodyLimitMiddleware:
         await self.app(scope, replay, send)
 
 
-def install(app) -> None:
-    """Ordem (de fora para dentro): cabeçalhos -> host -> origem -> limite de corpo -> app."""
+def install(app, auth=None) -> None:
+    """Ordem (de fora para dentro): cabeçalhos -> host -> origem -> [login] -> limite de corpo -> app.
+
+    O login (Etapa 3.3) fica depois da origem e antes do limite de corpo: requisição sem
+    sessão é redirecionada sem que o corpo seja lido."""
     app.add_middleware(BodyLimitMiddleware)
+    if auth is not None:
+        app.add_middleware(auth)
     app.add_middleware(OriginCheckMiddleware)
     app.add_middleware(HostCheckMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
