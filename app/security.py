@@ -43,6 +43,13 @@ SECURITY_HEADERS = [
 ]
 
 
+def form_part_limit(path: str) -> int:
+    """Limite por campo de formulário para este caminho. Usado tanto pela rota (form_data) quanto
+    pela checagem CSRF, que lê o formulário primeiro: os dois PRECISAM usar o mesmo limite, ou a
+    importação de JSON entre 1 e 2 MB quebraria."""
+    return IMPORT_FORM_FIELD_BYTES if IMPORT_PATHS.match(path or "") else 1024 * 1024  # padrão do Starlette
+
+
 class UnsafeBindError(RuntimeError):
     """Tentativa de escutar fora do loopback."""
 

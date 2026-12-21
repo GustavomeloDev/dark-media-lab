@@ -5,6 +5,9 @@ from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.auth.csrf import FIELD as CSRF_FIELD
+from app.security import form_part_limit
+
 
 def get_db(request: Request) -> Iterator[Session]:
     yield from request.app.state.db.session()
@@ -34,6 +37,8 @@ def get_or_404(db: Session, model, obj_id: int):
     return obj
 
 
-async def form_data(request: Request, max_part_size: int | None = None) -> dict:
-    form = await (request.form(max_part_size=max_part_size) if max_part_size else request.form())
-    return {k: (v.strip() if isinstance(v, str) else v) for k, v in form.items()}
+async def form_data(request: Request) -> dict:
+    """Campos do formulário (sem o token CSRF). O formulário é lido uma única vez por
+    requisição (o Starlette guarda o resultado); o limite por campo vem de `form_part_limit`."""
+    form = await request.form(max_part_size=form_part_limit(request.scope.get("path", "")))
+    return {k: (v.strip() if isinstance(v, str) else v) for k, v in form.items() if k != CSRF_FIELD}

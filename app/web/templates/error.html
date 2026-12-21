@@ -3,5 +3,8 @@
 {% block content %}
 <h1>Erro {{ code }}</h1>
 <p class="sub">{{ detail }}</p>
-<a class="btn" href="/">Voltar ao Dashboard</a>
+<div class="row">
+  <button type="button" class="btn primary" data-history-back>Voltar à página anterior</button>
+  <a class="btn" href="/">Ir para o Dashboard</a>
+</div>
 {% endblock %}

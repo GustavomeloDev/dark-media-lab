@@ -9,6 +9,7 @@ document.addEventListener("click", (ev) => {
       });
     }
   }
+  if (ev.target.closest("[data-history-back]")) history.back();
   const conf = ev.target.closest("[data-confirm]");
   if (conf && !confirm(conf.dataset.confirm)) ev.preventDefault();
 });

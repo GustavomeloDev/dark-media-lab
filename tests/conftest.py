@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.auth import csrf
 from app.auth.passwords import hash_password
 from app.auth.sessions import COOKIE_NAME, SessionPolicy, create_session
 from app.config import Settings
@@ -97,8 +98,29 @@ def open_session(app, username: str = TEST_USER) -> str:
         return create_session(db, user, app.state.clock(), SessionPolicy.from_settings(app.state.settings))
 
 
-def make_client(app, token: str | None = None, origin: bool = True) -> TestClient:
-    c = TestClient(app, base_url=BASE_URL, headers={"Origin": BASE_URL} if origin else None, follow_redirects=False)
+class AppClient(TestClient):
+    """TestClient que, com `auto_csrf`, inclui o token CSRF da sessão atual (cookie do próprio
+    cliente) em POST/PUT/PATCH/DELETE, como o navegador faz ao enviar os formulários da aplicação.
+    Os testes de CSRF usam `auto_csrf=False` para enviar exatamente o que querem."""
+
+    def __init__(self, *args, auto_csrf: bool = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.auto_csrf = auto_csrf
+
+    def request(self, method, url, *args, **kwargs):
+        session = self.cookies.get(COOKIE_NAME)
+        if self.auto_csrf and session and method.upper() not in csrf.SAFE_METHODS:
+            data = kwargs.get("data")
+            if data is None:
+                kwargs["data"] = {csrf.FIELD: csrf.token_for(session)}
+            elif isinstance(data, dict) and csrf.FIELD not in data:
+                kwargs["data"] = {**data, csrf.FIELD: csrf.token_for(session)}
+        return super().request(method, url, *args, **kwargs)
+
+
+def make_client(app, token: str | None = None, origin: bool = True, auto_csrf: bool = True) -> AppClient:
+    c = AppClient(app, base_url=BASE_URL, headers={"Origin": BASE_URL} if origin else None, follow_redirects=False,
+                  auto_csrf=auto_csrf)
     if token:
         c.cookies.set(COOKIE_NAME, token)
     return c

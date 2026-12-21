@@ -10,7 +10,7 @@ from app.integrations.llm import get_provider
 from app.models import Pauta, RunLog, Scene, Script, utcnow
 from app.services.content import SCENE_FIELDS, create_script_from_payload, create_template_script
 from app.services.generation import SCRIPT_SCHEMA, SYSTEM_PROMPT, ScriptPayload, manual_prompt, parse_payload, script_prompt
-from app.security import IMPORT_FORM_FIELD_BYTES, MAX_IMPORT_BYTES
+from app.security import MAX_IMPORT_BYTES
 from app.web.deps import form_data, get_db, get_or_404, get_settings, redirect, render
 
 router = APIRouter()
@@ -83,7 +83,7 @@ async def script_ai(pid: int, request: Request, db: Session = Depends(get_db), s
 @router.post("/pautas/{pid}/scripts/import")
 async def script_import(pid: int, request: Request, db: Session = Depends(get_db), settings=Depends(get_settings)):
     p = get_or_404(db, Pauta, pid)
-    data = await form_data(request, max_part_size=IMPORT_FORM_FIELD_BYTES)
+    data = await form_data(request)
     preset = data.get("preset", "")
     if len(data.get("payload", "").encode("utf-8")) > MAX_IMPORT_BYTES:
         return redirect(f"/pautas/{pid}/scripts/new?preset={preset}", err="JSON grande demais: o limite de importação é 2 MB. Nada foi importado.")
