@@ -242,3 +242,20 @@ class CalendarEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     pauta: Mapped[Pauta] = relationship()
     script: Mapped[Script | None] = relationship()
+
+
+class User(Base):
+    """Conta local (Etapa 3.2). Nesta versão: um único administrador, criado só pelo terminal
+    (`python -m app.auth criar-usuario`). A senha nunca é guardada: só o hash scrypt autodescritivo."""
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(32), unique=True)  # normalizado em minúsculas
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    def __repr__(self) -> str:  # nunca inclui o hash
+        return f"<User id={self.id} username={self.username!r} active={self.is_active}>"
+
