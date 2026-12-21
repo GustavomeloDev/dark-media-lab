@@ -5,3 +5,6 @@ __pycache__/
 data/*.db
 logs/*.log
 .pytest_cache/
+
+dark_media_lab.egg-info/
+backups/
