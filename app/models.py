@@ -1,7 +1,7 @@
 """Modelos do banco (SQLAlchemy 2). Ver docs/ARQUITETURA.md §Banco de dados."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -259,3 +259,29 @@ class User(Base):
     def __repr__(self) -> str:  # nunca inclui o hash
         return f"<User id={self.id} username={self.username!r} active={self.is_active}>"
 
+
+
+class UserSession(Base):
+    """Sessão de login (Etapa 3.3). Guarda só o SHA-256 do token: o token puro fica apenas
+    no cookie do navegador. Datas em UTC, como no resto do banco."""
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    def __repr__(self) -> str:  # nunca inclui o hash do token
+        return f"<UserSession id={self.id} user_id={self.user_id} revoked={self.revoked_at is not None}>"
+
+
+class LoginAttempt(Base):
+    """Tentativa de login, para o limite de tentativas (Etapa 3.3). Registra também nomes
+    inexistentes (normalizados e truncados em 64 caracteres), para não revelar quais existem."""
+    __tablename__ = "login_attempts"
+    __table_args__ = (Index("ix_login_attempts_username_attempted_at", "username", "attempted_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    succeeded: Mapped[bool] = mapped_column(Boolean, default=False)
