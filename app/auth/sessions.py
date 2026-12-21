@@ -13,12 +13,13 @@ Nada aqui registra, imprime ou devolve em mensagens o token ou o hash dele.
 import hashlib
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.auth.csrf import token_for as csrf_token_for
 from app.models import User, UserSession
 
 COOKIE_NAME = "dml_session"
@@ -43,10 +44,12 @@ class SessionPolicy:
 
 @dataclass(frozen=True)
 class CurrentUser:
-    """O que as rotas e os templates enxergam do usuário logado (sem hash nem token)."""
+    """O que as rotas e os templates enxergam do usuário logado (sem hash nem token da sessão).
+    `csrf_token` (Etapa 3.4) é derivado do token da sessão e fica fora do repr."""
     id: int
     username: str
     session_id: int
+    csrf_token: str = field(default="", repr=False)
 
 
 def hash_token(token: str) -> str:
@@ -82,7 +85,7 @@ def resolve_session(db: Session, token, now: datetime, policy: SessionPolicy) ->
     if now - s.last_seen_at >= TOUCH_INTERVAL:
         s.last_seen_at = now
         db.commit()
-    return CurrentUser(id=user.id, username=user.username, session_id=s.id)
+    return CurrentUser(id=user.id, username=user.username, session_id=s.id, csrf_token=csrf_token_for(token))
 
 
 def revoke_session(db: Session, token, now: datetime) -> bool:

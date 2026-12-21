@@ -4,11 +4,11 @@
 <div class="spread">
   <div><h1>{{ e.platform_title or e.pauta.title }}</h1>
   <p class="sub">{{ E.PLATFORMS[e.platform] }} · {{ e.scheduled_at|dt }} · <a href="/pautas/{{ e.pauta.id }}">{{ e.pauta.title }}</a> · <span class="badge">{{ E.CALENDAR_STATUS[e.status] }}</span></p></div>
-  <form method="post" action="/calendar/{{ e.id }}/delete"><button class="btn danger sm" data-confirm="Remover do calendário?">Remover</button></form>
+  <form method="post" action="/calendar/{{ e.id }}/delete">{{ csrf_input(request) }}<button class="btn danger sm" data-confirm="Remover do calendário?">Remover</button></form>
 </div>
 {% for w in warnings %}<div class="warnbox small">{{ w }}</div>{% endfor %}
 <div class="grid g2">
-  <form class="card" method="post" action="/calendar/{{ e.id }}">
+  <form class="card" method="post" action="/calendar/{{ e.id }}">{{ csrf_input(request) }}
     <h2>Adaptação para {{ E.PLATFORMS[e.platform] }}</h2>
     <div class="grid g3">
       <div><label>Plataforma</label><select name="platform">{% for k,l in E.PLATFORMS.items() %}<option value="{{ k }}" {{ 'selected' if e.platform==k }}>{{ l }}</option>{% endfor %}</select></div>
@@ -25,7 +25,7 @@
     <h2>Fluxo de aprovação</h2>
     <p class="muted small">Nesta versão a publicação é manual: após publicar na plataforma, registre o link aqui. Nenhuma postagem automática é feita.</p>
     {% if blockers_approve and e.status in ('planejado','pronto') %}<div class="badbox small"><b>Para aprovar:</b><ul>{% for b in blockers_approve %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
-    <form method="post" action="/calendar/{{ e.id }}/status">
+    <form method="post" action="/calendar/{{ e.id }}/status">{{ csrf_input(request) }}
       <label>Link da publicação (para marcar como publicado)</label><input type="url" name="published_url" value="{{ e.published_url }}" placeholder="https://...">
       <div class="row" style="margin-top:10px">
         {% for k,l in E.CALENDAR_STATUS.items() if k != e.status %}<button class="btn sm {{ 'primary' if k in ('aprovado','publicado') }}" name="status" value="{{ k }}">→ {{ l }}</button>{% endfor %}

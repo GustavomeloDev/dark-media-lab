@@ -7,12 +7,12 @@
   <p class="sub">{% if o %}<span class="badge cat-{{ o.category }}">{{ E.OPP_CATEGORIES[o.category] }}</span> · status: {{ o.status }}{% else %}Para virar tendência, toda oportunidade precisa de evidência verificável.{% endif %}</p></div>
   {% if o and o.status == 'aberta' %}
   <div class="row">
-    <form method="post" action="/opportunities/{{ o.id }}/to-pauta" class="inline"><button class="btn primary">Transformar em pauta</button></form>
-    <form method="post" action="/opportunities/{{ o.id }}/discard" class="inline"><button class="btn danger" data-confirm="Descartar esta oportunidade?">Descartar</button></form>
+    <form method="post" action="/opportunities/{{ o.id }}/to-pauta" class="inline">{{ csrf_input(request) }}<button class="btn primary">Transformar em pauta</button></form>
+    <form method="post" action="/opportunities/{{ o.id }}/discard" class="inline">{{ csrf_input(request) }}<button class="btn danger" data-confirm="Descartar esta oportunidade?">Descartar</button></form>
   </div>{% endif %}
 </div>
 
-<form method="post" action="{{ '/opportunities/%d'|format(o.id) if o else '/opportunities/new' }}">
+<form method="post" action="{{ '/opportunities/%d'|format(o.id) if o else '/opportunities/new' }}">{{ csrf_input(request) }}
 <div class="grid g2">
   <div class="card">
     <h2>1–12. Análise da oportunidade</h2>
@@ -70,7 +70,7 @@
       <td class="small">{{ e.captured_at|dt }} UTC</td></tr>
   {% endfor %}</table>
   {% else %}<div class="badbox">Sem evidência verificável: esta pauta não pode ser tratada como tendência.</div>{% endif %}
-  <form method="post" action="/opportunities/{{ o.id }}/evidence" class="row" style="margin-top:12px;align-items:end">
+  <form method="post" action="/opportunities/{{ o.id }}/evidence" class="row" style="margin-top:12px;align-items:end">{{ csrf_input(request) }}
     <div style="flex:2"><label>Adicionar link de evidência</label><input type="url" name="url" required placeholder="https://..."></div>
     <div style="flex:2"><label>Nota</label><input type="text" name="note"></div>
     <button class="btn">Adicionar</button>

@@ -15,6 +15,7 @@ from app.dbtools.migrations import prepare_database
 from app.dbtools.sqlite_util import human_size
 from app.domain import enums
 from app.domain.scoring import CRITERIA
+from app.auth.csrf import csrf_input
 from app.auth.middleware import AuthMiddleware
 from app.logging_setup import setup_logging
 from app.models import utcnow
@@ -49,7 +50,7 @@ def create_app(settings: Settings | None = None, http_client=None, clock=None) -
     templates = Jinja2Templates(directory=WEB / "templates")
     templates.env.filters["dt"] = _dt
     templates.env.filters["filesize"] = human_size
-    templates.env.globals.update(E=enums, CRITERIA=CRITERIA, settings=settings)
+    templates.env.globals.update(E=enums, CRITERIA=CRITERIA, settings=settings, csrf_input=csrf_input)
     app.state.templates = templates
     app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
     # Ordem (de fora para dentro): cabeçalhos -> host -> origem -> login -> limite de corpo -> rotas.

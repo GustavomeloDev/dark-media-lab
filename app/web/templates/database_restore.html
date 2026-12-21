@@ -24,7 +24,7 @@
 </div>
 
 {% if info.check.ok %}
-<form method="post" action="/database/restore" class="card" style="margin-top:16px">
+<form method="post" action="/database/restore" class="card" style="margin-top:16px">{{ csrf_input(request) }}
   <input type="hidden" name="name" value="{{ info.name }}">
   <label class="check"><input type="checkbox" name="entendo" value="1" required> Entendo que o banco atual será substituído (com backup automático antes).</label>
   <label style="margin-top:10px">Digite <b class="mono">{{ confirm_word }}</b> para confirmar</label>

@@ -20,7 +20,7 @@
 </div>
 
 <div class="grid g2" style="margin-top:20px">
-  <form class="card" method="post" action="/calendar/new">
+  <form class="card" method="post" action="/calendar/new">{{ csrf_input(request) }}
     <h2>Planejar publicação</h2>
     <label>Pauta</label><select name="pauta_id" required>{% for p in pautas %}<option value="{{ p.id }}">[{{ p.channel.name }}] {{ p.title }}</option>{% endfor %}</select>
     <div class="grid g3">
