@@ -38,7 +38,28 @@ A aplicação **não tem login** e funciona **só no próprio computador**. Para
 - Cabeçalhos de segurança em todas as respostas: `X-Frame-Options: DENY`, `Content-Security-Policy` (scripts só do próprio servidor; não pode ser aberta dentro de outro site), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - Importações (CSV de pautas, JSON de ganchos e roteiros): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
 
-Isso não substitui um login: qualquer pessoa ou programa com acesso ao seu computador consegue usar a aplicação e o banco. Autenticação está planejada (Etapa 3.2 em diante, `docs/PLANO.md`).
+Isso não substitui um login: qualquer pessoa ou programa com acesso ao seu computador consegue usar a aplicação e o banco. O login está planejado (Etapa 3.3 em diante, `docs/PLANO.md`).
+
+### Conta de administrador (Etapa 3.2)
+
+A conta é criada **só pelo terminal**. **O login na interface web ainda não existe**: por enquanto a conta só fica guardada, pronta para a próxima etapa.
+
+```bash
+.venv/bin/python -m app.auth criar-usuario --usuario admin
+```
+
+Windows:
+
+```bash
+.venv\Scripts\python -m app.auth criar-usuario --usuario admin
+```
+
+- A senha é digitada duas vezes, sem aparecer na tela. Ela nunca é aceita por argumento, variável de ambiente, arquivo ou redirecionamento: sem terminal interativo o comando recusa.
+- Senha: de 12 a 256 caracteres, sem regras de composição (frases longas são boas senhas), diferente do nome de usuário.
+- Nome de usuário: 3 a 32 caracteres, letras `a-z` (sem acento), números, `.`, `-` ou `_`; convertido para minúsculas.
+- Só um administrador é permitido nesta versão.
+- Só o hash da senha é guardado (scrypt com sal aleatório). A senha e o hash nunca aparecem na tela nem nos logs.
+- O banco precisa estar na revisão mais recente (veja abaixo).
 
 No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python` (exemplos abaixo).
 
@@ -46,9 +67,9 @@ No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python` (exemplos 
 
 O esquema é controlado por **Alembic** (`app/migrations/`). Backups usam a **API de backup do SQLite** (cópia consistente mesmo com o banco aberto) e cada arquivo é verificado (`integrity_check`, chaves estrangeiras, tabelas, revisão) antes de ser aceito. Tudo também está na tela **Sistema → Banco de dados**.
 
-### Atualizar uma instalação existente (v0.1 → v0.2)
+### Atualizar uma instalação existente
 
-O banco da v0.1 não tinha controle de versão. Ele **não é recriado**: só é marcado com a revisão `0001` (a linha de base, idêntica ao esquema da v0.1), depois de um backup automático.
+O banco **não é recriado**. Um banco da v0.1 (sem controle de versão) é marcado com a revisão `0001` (a linha de base, idêntica ao esquema da v0.1); depois as migrações pendentes são aplicadas. A revisão `0002` (Etapa 3.2) só cria a tabela `users`, sem alterar nenhuma tabela ou registro existente. Um backup verificado é feito antes de tudo.
 
 1. Pare o servidor.
 2. Atualize o código e instale a nova dependência (Alembic):
@@ -83,7 +104,7 @@ Windows (PowerShell ou CMD), mesmos passos:
 .venv\Scripts\python -m app.dbtools migrar
 ```
 
-O passo 4 é opcional para a v0.1: ao iniciar, a aplicação faz a mesma marcação sozinha (com backup), porque ela não altera nenhuma tabela. Já **migrações futuras nunca rodam sozinhas**: se houver migração pendente, o servidor não inicia e mostra o comando `migrar`. Migrações marcadas como destrutivas exigem `--permitir-destrutiva`; migrações sem classificação são recusadas.
+**O passo 4 é obrigatório depois de atualizar para a Etapa 3.2:** migrações nunca rodam sozinhas. Enquanto houver migração pendente (como a `0002`), o servidor não inicia, não altera o banco e mostra o comando `migrar`. Migrações marcadas como destrutivas exigem `--permitir-destrutiva`; migrações sem classificação são recusadas.
 
 Se o banco tiver estrutura que o sistema não reconhece (tabelas a mais/a menos, revisão desconhecida, arquivo corrompido), nada é alterado e o servidor não inicia: rode `status` para ver o motivo.
 
@@ -153,7 +174,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
-139 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 52 de segurança local).
+194 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 52 de segurança local, 55 de contas de usuário).
 
 ## Status da v0.1 (MVP)
 

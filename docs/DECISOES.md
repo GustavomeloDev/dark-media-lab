@@ -74,3 +74,17 @@ Os templates usam 92 atributos `style=`; removê-los fugiria do escopo. Scripts 
 **2026-12-21 · Limite de 2 MB nas importações, sem ler além do limite.**
 O conteúdo importado (arquivo CSV ou JSON colado) tem limite exato de 2 × 1024 × 1024 bytes, verificado na rota. Antes disso, um middleware limita o corpo HTTP dessas rotas (recusa pelo `Content-Length` sem ler nada, ou interrompe a leitura ao passar do teto). O teto do formulário urlencoded é 3 × 2 MB porque cada byte do JSON pode virar `%XX`. O limite padrão do Starlette para campos de formulário (1 MB) foi elevado só nas rotas de importação de JSON; antes, JSON acima de ~1 MB já falhava com um erro 400 sem explicação.
 
+**2026-12-21 · Etapa 3.2: contas sem login.**
+A tabela `users` e a criação da conta vêm antes do login (3.3) para que a migração e o hash sejam revisados isoladamente. A interface web não muda.
+
+**2026-12-21 · Senhas com scrypt da biblioteca padrão.**
+Sem dependências novas. n=2¹⁵, r=8, p=1, sal de 16 bytes (`secrets`), hash de 32 bytes, comparação com `hmac.compare_digest`; `maxmem` explícito (o padrão de 32 MiB não basta). Formato autodescritivo `scrypt$n=…,r=…,p=…$sal$hash`, para subir o custo no futuro sem invalidar contas. Ao ler um hash guardado, parâmetros fora de limites razoáveis ou valor malformado resultam em senha recusada, nunca em exceção ou consumo absurdo de memória. Usuário inexistente executa uma verificação de mesmo custo (`verify_password_or_dummy`), para o tempo não revelar se o nome existe.
+
+**2026-12-21 · Senha: 12 a 256 caracteres, sem regras de composição.**
+Comprimento protege mais que exigir símbolos; o máximo evita custo excessivo. Só se recusa senha igual ao nome de usuário. Nome de usuário em minúsculas, só ASCII (`a-z`, números, `.`, `-`, `_`), para evitar nomes visualmente iguais com caracteres diferentes.
+
+**2026-12-21 · Um único administrador, criado só pelo terminal.**
+A tabela é genérica, mas um segundo usuário é recusado com mensagem clara. A senha só é lida com `getpass`, duas vezes; argumento, variável de ambiente, arquivo e entrada não interativa são recusados, para a senha não ficar em histórico do shell, lista de processos ou arquivos.
+
+**2026-12-21 · Migração 0002 exige o comando `migrar`.**
+Mantida a regra de que a inicialização não aplica migrações pendentes. Com a `0002`, também um banco v0.1 deixa de ser marcado sozinho na inicialização (há migração pendente depois da linha de base). `migrar` faz backup verificado antes e aplica tudo numa transação. O downgrade da `0002` é bloqueado, como o da linha de base: para voltar atrás, restaure um backup.
