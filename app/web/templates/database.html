@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Banco de dados{% endblock %}
+{% block content %}
+<h1>Banco de dados</h1>
+<p class="sub">Estado do banco, versão do esquema (migrações) e backups. Os backups usam a API de backup do SQLite e são verificados antes de aparecerem aqui.</p>
+
+{% set badge = {'atualizado':'b-ok','legado':'b-info','vazio':'b-info','pendente':'b-warn','desconhecido':'b-bad'}[state.kind] %}
+<div class="grid g2">
+  <div class="card"><h2>Banco atual</h2><table class="small">
+    <tr><td>Arquivo</td><td class="mono" style="word-break:break-all">{{ db_path or '—' }}</td></tr>
+    <tr><td>Tamanho</td><td>{{ size|filesize }}</td></tr>
+    <tr><td>Esquema</td><td><span class="badge {{ badge }}">{{ state.label }}</span></td></tr>
+    <tr><td>Revisão</td><td class="mono">{{ state.current or '—' }} <span class="muted">(mais recente: {{ state.head }})</span></td></tr>
+    <tr><td>Verificação rápida</td><td>{% if current %}<span class="badge {{ 'b-ok' if current.ok else 'b-bad' }}">{{ 'íntegro' if current.ok else 'com problemas' }}</span>{% else %}—{% endif %}</td></tr>
+    <tr><td>Registros</td><td>{{ current.total_rows if current else 0 }}</td></tr>
+  </table>
+  {% if current and current.errors %}<div class="badbox"><b>Problemas encontrados:</b><ul>{% for e in current.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if state.pending and state.kind == 'pendente' %}<div class="warnbox">Migrações pendentes: {% for r, d, x in state.pending %}<span class="mono">{{ r }}</span> {{ d }}{% if not loop.last %}, {% endif %}{% endfor %}. Pare o servidor e rode <span class="mono">python -m app.dbtools migrar</span>.</div>{% endif %}
+  {% if current %}<details class="small" style="margin-top:8px"><summary>Registros por tabela</summary><table class="small">
+    {% for t, n in current.counts.items() %}<tr><td class="mono">{{ t }}</td><td>{{ n }}</td></tr>{% endfor %}</table></details>{% endif %}
+  </div>
+
+  <form method="post" action="/database/backup" class="card"><h2>Criar backup</h2>
+    <label>Rótulo (opcional, entra no nome do arquivo)</label>
+    <input type="text" name="rotulo" maxlength="40" placeholder="ex.: antes-da-limpeza">
+    <label style="margin-top:10px">Pasta de destino (opcional)</label>
+    <input type="text" name="destino" placeholder="{{ backup_dir }}">
+    <p class="muted small">Em branco: pasta padrão (<span class="mono">DML_BACKUP_DIR</span>). Caminho relativo é contado a partir da pasta do projeto. Cada backup recebe nome único com data e hora; nenhum backup anterior é sobrescrito.</p>
+    <button class="btn primary">Criar backup agora</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:16px;padding:0">
+  <div style="padding:14px 16px 0"><h2>Backups em <span class="mono">{{ backup_dir }}</span></h2></div>
+  {% if backups %}<table>
+    <tr><th>Data</th><th>Arquivo</th><th>Tamanho</th><th>Registros</th><th>Status</th><th></th></tr>
+    {% for b in backups %}<tr>
+      <td>{{ b.created_at|dt('%d/%m/%Y %H:%M:%S') }}</td>
+      <td class="mono small">{{ b.name }}</td>
+      <td>{{ b.size|filesize }}</td>
+      <td>{{ b.check.total_rows if b.check.ok else '—' }}</td>
+      <td>{% if b.check.ok %}<span class="badge b-ok">válido</span>{% else %}<span class="badge b-bad" title="{{ b.check.errors|join('; ') }}">inválido</span><div class="small muted">{{ b.check.errors|first }}</div>{% endif %}</td>
+      <td>{% if b.check.ok %}<a class="btn sm" href="/database/restore?name={{ b.name|urlencode }}">Restaurar…</a>{% endif %}</td>
+    </tr>{% endfor %}
+  </table>
+  {% else %}<div class="empty">Nenhum backup ainda. Crie o primeiro no formulário acima.</div>{% endif %}
+</div>
+<p class="muted small">Linha de comando: <span class="mono">python -m app.dbtools status | backup | backups | verificar ARQ | restaurar ARQ | migrar</span>. Backups não vão para o Git.</p>
+{% endblock %}

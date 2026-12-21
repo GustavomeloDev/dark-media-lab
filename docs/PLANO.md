@@ -7,7 +7,7 @@ Cada etapa termina com: testes passando, erros verificados, documentação atual
 | Etapa | Escopo | Estado |
 |---|---|---|
 | **1. MVP** | Dashboard, Trend Radar (Trends/Notícias/Wikipedia), Oportunidades com score, Banco de pautas (+CSV, fontes, checagem), Máquina de ganchos, Roteirizador (template / Claude / JSON), editor de cenas, export .md/.srt, Calendário com aprovação, Canais configuráveis, Integrações e logs | ✅ **Concluída (v0.1)** — 50 testes |
-| 2. Fundação de dados | Alembic (migrações), backup do SQLite, YouTube Data API (busca por tema, concorrência, vídeos em crescimento → evidência), coleta agendada diária, relatório do radar | Próxima |
+| 2. Fundação de dados | ✅ Alembic (migrações), backup/restauração do SQLite com tela própria — **concluído (v0.2)**, 82 testes. Restante: YouTube Data API (busca por tema, concorrência, vídeos em crescimento → evidência), coleta agendada diária, relatório do radar | Em andamento |
 | 3. Produção assistida | AI Video Director (biblioteca de estilos visuais por canal, consistência de personagens, prompts por ferramenta), módulo de legendas/copy (5 títulos, 3 descrições, 3 legendas curtas, 3 com storytelling, SEO, pergunta), ElevenLabs com timestamps → SRT com tempo real, biblioteca de prompts | Planejada |
 | 4. Medição e aprendizado | YouTube Analytics (OAuth), importação de CSV de métricas do TikTok/Instagram, laboratório de testes A/B/C (uma variável por vez), relatórios semanais, calculadora de monetização com custos reais | Planejada |
 | 5. Distribuição autorizada | Publicação via APIs oficiais **após** auditoria dos apps, sempre com aprovação humana; adaptação por plataforma | Planejada |

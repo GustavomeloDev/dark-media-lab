@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Restaurar backup{% endblock %}
+{% block content %}
+<h1>Restaurar backup</h1>
+<div class="warnbox"><b>Atenção:</b> todo o conteúdo do banco atual será substituído pelo conteúdo deste backup.
+  Antes disso, um backup automático do banco atual é criado (rótulo <span class="mono">pre-restauracao</span>), então a operação pode ser desfeita restaurando esse arquivo.</div>
+
+<div class="grid g2">
+  <div class="card"><h2>Backup escolhido</h2><table class="small">
+    <tr><td>Arquivo</td><td class="mono">{{ info.name }}</td></tr>
+    <tr><td>Data</td><td>{{ info.created_at|dt('%d/%m/%Y %H:%M:%S') }}</td></tr>
+    <tr><td>Tamanho</td><td>{{ info.size|filesize }}</td></tr>
+    <tr><td>Verificação completa</td><td><span class="badge {{ 'b-ok' if info.check.ok else 'b-bad' }}">{{ 'válido' if info.check.ok else 'inválido' }}</span></td></tr>
+    <tr><td>Revisão</td><td class="mono">{{ info.check.revision or ('v0.1 sem versão' if info.check.legacy else '—') }}</td></tr>
+    <tr><td>Registros</td><td>{{ info.check.total_rows }}</td></tr>
+  </table>
+  {% if info.check.revision and info.check.revision != head %}<div class="warnbox">Este backup é de uma revisão anterior ({{ info.check.revision }}); depois de restaurar será preciso rodar <span class="mono">python -m app.dbtools migrar</span>.</div>{% endif %}
+  </div>
+  <div class="card"><h2>Comparação de registros</h2><table class="small">
+    <tr><th>Tabela</th><th>Atual</th><th>Backup</th></tr>
+    {% for t, n in info.check.counts.items() %}{% set cur = current.counts.get(t, 0) if current else 0 %}
+    <tr><td class="mono">{{ t }}</td><td>{{ cur }}</td><td>{% if n < cur %}<b style="color:var(--warn)">{{ n }}</b>{% else %}{{ n }}{% endif %}</td></tr>{% endfor %}
+  </table><p class="muted small">Valores em destaque: o backup tem menos registros que o banco atual (esses registros deixam de existir no banco, mas ficam no backup automático).</p></div>
+</div>
+
+{% if info.check.ok %}
+<form method="post" action="/database/restore" class="card" style="margin-top:16px">
+  <input type="hidden" name="name" value="{{ info.name }}">
+  <label class="check"><input type="checkbox" name="entendo" value="1" required> Entendo que o banco atual será substituído (com backup automático antes).</label>
+  <label style="margin-top:10px">Digite <b class="mono">{{ confirm_word }}</b> para confirmar</label>
+  <input type="text" name="confirmacao" autocomplete="off" required pattern="{{ confirm_word }}" style="max-width:260px">
+  <div class="row" style="margin-top:14px"><button class="btn danger">Restaurar este backup</button><a class="btn" href="/database">Cancelar</a></div>
+</form>
+{% else %}
+<div class="badbox">Este arquivo não passou na verificação e não pode ser restaurado:<ul>{% for e in info.check.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+<a class="btn" href="/database">Voltar</a>
+{% endif %}
+{% endblock %}

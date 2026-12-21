@@ -3,5 +3,11 @@ __pycache__/
 *.pyc
 .env
 data/*.db
+data/backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.egg-info/
 logs/*.log
 .pytest_cache/

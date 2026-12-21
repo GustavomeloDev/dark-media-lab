@@ -31,3 +31,28 @@ APIs de publicação exigem auditoria de app (YouTube/TikTok) e a aprovação hu
 
 **2026-12-20 · Legendas SRT com tempo estimado (2,5 palavras/s).**
 Sem áudio ainda. Na etapa 3, tempos reais virão do TTS com timestamps.
+
+**2026-12-21 · Alembic com linha de base = esquema da v0.1; bancos existentes são marcados, não recriados.**
+A revisão `0001` reproduz o esquema da v0.1 (verificado contra o esquema extraído de um banco gerado pelo código da v0.1). Um banco sem versão só é marcado (`stamp`) se a estrutura for idêntica; caso contrário, nada é alterado e o operador é avisado.
+
+**2026-12-21 · A aplicação só faz automaticamente o que não altera dados.**
+Criar banco novo e marcar banco v0.1 (com backup antes) rodam na inicialização. Qualquer migração pendente exige o comando manual `migrar`; o servidor não sobe enquanto isso, para não rodar código novo sobre esquema antigo.
+
+**2026-12-21 · Migração precisa declarar se é destrutiva.**
+`destructive = None` é recusado; `True` exige `--permitir-destrutiva`. Obriga quem escreve a migração a pensar no impacto e impede que uma remoção de coluna passe despercebida.
+
+**2026-12-21 · FKs desligadas e DDL transacional durante migrações no SQLite.**
+No modo batch o SQLite recria tabelas; com `foreign_keys=ON`, recriar `channels` apagaria pautas por `ON DELETE CASCADE` (comprovado em teste). O driver `sqlite3` faz commit implícito antes de DDL; com BEGIN manual, uma migração com erro é desfeita por inteiro (também comprovado em teste).
+
+**2026-12-21 · Comparação de esquema estrutural, não textual.**
+O SQL gravado em `sqlite_master` varia com a versão do SQLAlchemy (espaços, ordem de restrições). Comparar colunas, tipos, chaves e índices via PRAGMA evita recusar um banco v0.1 válido por diferença cosmética.
+
+**2026-12-21 · Backup pela API do SQLite, publicado sem sobrescrever.**
+Copiar o arquivo com o banco aberto pode capturar uma escrita pela metade. O backup é feito em arquivo temporário, verificado e publicado com operação que falha se o nome já existir.
+
+**2026-12-21 · Restauração com dupla confirmação, backup prévio e reversão.**
+Digitar `RESTAURAR` (e marcar a caixa, na tela); backup `pre-restauracao` sempre antes; se o banco restaurado não passar na verificação, o anterior é reposto. A tela só restaura arquivos da pasta de backups, para não aceitar caminhos arbitrários num servidor sem login.
+
+**2026-12-21 · Sem rotação automática de backups.**
+Apagar backups automaticamente contraria a regra de não perder dados. O custo é espaço em disco; a limpeza fica manual.
+

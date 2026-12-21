@@ -7,6 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 class Base(DeclarativeBase):
     pass
+# O esquema é criado/alterado SOMENTE pelas migrações Alembic (app/migrations).
 
 
 def make_engine(url: str):
@@ -24,10 +25,6 @@ class Database:
     def __init__(self, url: str):
         self.engine = make_engine(url)
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False)
-
-    def create_all(self) -> None:
-        from app import models  # noqa: F401  (registra os modelos)
-        Base.metadata.create_all(self.engine)
 
     def session(self) -> Iterator[Session]:
         s = self.SessionLocal()
