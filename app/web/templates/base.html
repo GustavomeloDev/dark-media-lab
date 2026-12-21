@@ -32,6 +32,11 @@
       {{ nav('/database', 'Banco de dados') }}
     </nav>
     <div class="ai-pill">IA: {% if settings.llm_enabled %}<span class="badge b-ok">Claude ativo</span>{% else %}<span class="badge">modo manual</span>{% endif %}</div>
+    {% set current_user = request.scope.get('state', {}).get('user') %}
+    {% if current_user %}
+    <div class="user-box"><span>Conectado: <strong>{{ current_user.username }}</strong></span>
+      <form method="post" action="/logout" class="inline"><button class="btn sm" type="submit">Sair</button></form></div>
+    {% endif %}
   </div></aside>
   <main>
     {% if request.query_params.get('ok') %}<div class="flash ok">{{ request.query_params.get('ok') }}</div>{% endif %}
