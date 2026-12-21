@@ -13,7 +13,7 @@ from .conftest import FIX
 
 
 def test_trends_parse():
-    sigs = google_trends.parse((FIX / "trends.xml").read_text())
+    sigs = google_trends.parse((FIX / "trends.xml").read_text(encoding="utf-8"))
     assert [s.title for s in sigs] == ["corinthians x palmeiras", "ciclone no sul"]
     assert sigs[0].metrics["approx_traffic"] == "50.000+"
     assert sigs[0].url == "https://example.com/derbi"
@@ -22,7 +22,7 @@ def test_trends_parse():
 
 
 def test_news_parse():
-    sigs = google_news.parse((FIX / "news.xml").read_text(), "arqueologia", "biblia")
+    sigs = google_news.parse((FIX / "news.xml").read_text(encoding="utf-8"), "arqueologia", "biblia")
     assert len(sigs) == 2 and sigs[0].metrics["publisher"] == "Jornal" and sigs[0].channel_slug == "biblia"
 
 
