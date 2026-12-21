@@ -9,6 +9,8 @@ from app.config import Settings
 from app.main import create_app
 
 FIX = Path(__file__).parent / "fixtures"
+# A aplicação só aceita Host local e, em POST, Origin/Referer da própria aplicação (app/security.py).
+BASE_URL = "http://127.0.0.1:8000"
 
 
 def wiki_payload(base=100, recent=250, days=28):
@@ -48,7 +50,7 @@ def app(settings, mock_http):
 
 @pytest.fixture
 def client(app):
-    return TestClient(app, follow_redirects=False)
+    return TestClient(app, base_url=BASE_URL, headers={"Origin": BASE_URL}, follow_redirects=False)
 
 
 @pytest.fixture

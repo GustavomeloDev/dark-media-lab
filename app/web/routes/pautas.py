@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.domain.enums import FORMATS
 from app.models import CalendarEntry, Channel, Claim, Pauta, Source
 from app.schemas import ClaimForm, PautaForm, SourceForm, errors_to_text
+from app.security import MAX_IMPORT_BYTES
 from app.web.deps import form_data, get_db, get_or_404, redirect, render
 
 router = APIRouter()
@@ -67,7 +68,10 @@ def export_csv(db: Session = Depends(get_db)):
 
 @router.post("/pautas/import")
 async def import_csv(file: UploadFile, db: Session = Depends(get_db)):
-    raw = (await file.read()).decode("utf-8-sig", errors="replace")
+    content = await file.read(MAX_IMPORT_BYTES + 1)  # nunca lê além do limite
+    if len(content) > MAX_IMPORT_BYTES:
+        return redirect("/pautas", err="Arquivo grande demais: o limite de importação é 2 MB. Nada foi importado.")
+    raw = content.decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(raw))
     missing = {"canal_slug", "titulo"} - set(reader.fieldnames or [])
     if missing:

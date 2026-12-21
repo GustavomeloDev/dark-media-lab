@@ -34,6 +34,6 @@ def get_or_404(db: Session, model, obj_id: int):
     return obj
 
 
-async def form_data(request: Request) -> dict:
-    form = await request.form()
+async def form_data(request: Request, max_part_size: int | None = None) -> dict:
+    form = await (request.form(max_part_size=max_part_size) if max_part_size else request.form())
     return {k: (v.strip() if isinstance(v, str) else v) for k, v in form.items()}
