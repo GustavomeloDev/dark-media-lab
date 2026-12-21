@@ -88,3 +88,25 @@ A tabela é genérica, mas um segundo usuário é recusado com mensagem clara. A
 
 **2026-12-21 · Migração 0002 exige o comando `migrar`.**
 Mantida a regra de que a inicialização não aplica migrações pendentes. Com a `0002`, também um banco v0.1 deixa de ser marcado sozinho na inicialização (há migração pendente depois da linha de base). `migrar` faz backup verificado antes e aplica tudo numa transação. O downgrade da `0002` é bloqueado, como o da linha de base: para voltar atrás, restaure um backup.
+
+**2026-12-21 · Etapa 3.3: login por middleware central.**
+`AuthMiddleware` fica entre a checagem de origem e o limite de corpo: tudo exige sessão, menos `/login` e `/static/`. Rotas futuras e inexistentes nascem protegidas (sem sessão, `/nao-existe`, `/docs` e `/openapi.json` vão para o login, sem revelar 404). POST sem sessão vai para `/login` sem `next` e sem ler o corpo.
+
+**2026-12-21 · Sessão opaca no banco, não cookie assinado.**
+Token de 256 bits (`secrets.token_urlsafe(32)`); o banco guarda só o SHA-256, então um backup ou cópia do banco não permite entrar. Logout e conta inativa invalidam no servidor. Validade: `agora < min(último uso + 8 h, criação + 24 h)`; o último uso é gravado no máximo a cada 60 s (a ociosidade pode, portanto, encerrar até 60 s antes). Cookie sem Max-Age (morre ao fechar o navegador), HttpOnly, SameSite=Strict; `Secure` só com `DML_COOKIE_SECURE=true`, porque o uso local é por http.
+
+**2026-12-21 · Limite de tentativas por nome, persistido no banco.**
+Chave: nome digitado normalizado e truncado em 64 caracteres, exista ou não. Tentativas durante o bloqueio não são registradas (não estendem o prazo) e não verificam a senha. As tentativas do processo são serializadas por um lock, para que requisições simultâneas não passem juntas pela checagem. Registros mais antigos que janela + bloqueio são apagados a cada tentativa. Limitação conhecida: bloquear por nome permite que alguém local trave o login do administrador por 15 min digitando senhas erradas (aceitável numa aplicação só local).
+
+**2026-12-21 · Custo constante na verificação de senha.**
+`verify_password_or_dummy` passou a executar sempre exatamente um scrypt: antes, uma senha vazia contra usuário existente respondia sem scrypt e contra inexistente com scrypt, o que revelava se o nome existia. Coberto por teste (contagem de chamadas e medição de tempo).
+
+**2026-12-21 · Erros do banco sem parâmetros.**
+O engine da aplicação usa `hide_parameters=True`: mensagens de erro do SQLAlchemy (que vão para o log) não mostram valores, como hashes de senha.
+
+**2026-12-21 · Restaurar backup encerra as sessões vindas dele.**
+Um backup guarda as sessões ativas naquele momento; sem isso, restaurá-lo faria uma sessão encerrada depois voltar a valer. Pela tela, a sessão de quem restaurou é mantida; pelo terminal, todas são encerradas. A mensagem da restauração de um backup v0.1 agora informa a revisão realmente alcançada (ex.: "marcado com a linha de base (0001) e atualizado até a revisão 0003").
+
+**2026-12-21 · Banco desatualizado não abre a aplicação sem login.**
+Se a verificação de sessão falhar por erro do banco (ex.: backup antigo restaurado sem as tabelas de sessão), a resposta é 503 com instrução de rodar `status`/`migrar`, nunca acesso sem login.
+
