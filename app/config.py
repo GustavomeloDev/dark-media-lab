@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     timezone: str = "America/Sao_Paulo"
     log_dir: Path = BASE_DIR / "logs"
     backup_dir: Path = BASE_DIR / "data" / "backups"  # backups do SQLite (fora do Git)
+    host: str = "127.0.0.1"  # DML_HOST: só loopback (127.0.0.1, localhost, ::1); a aplicação não tem login
+    port: int = 8000  # DML_PORT
 
     # IA
     llm_provider: str = "none"  # "none" | "anthropic"

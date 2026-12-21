@@ -10,6 +10,7 @@ from app.integrations.llm import get_provider
 from app.models import Channel, Hook, Pauta, RunLog, utcnow
 from app.services.content import add_hooks
 from app.services.generation import HOOKS_SCHEMA, SYSTEM_PROMPT, HooksPayload, hooks_prompt, manual_prompt, parse_payload
+from app.security import IMPORT_FORM_FIELD_BYTES, MAX_IMPORT_BYTES
 from app.web.deps import form_data, get_db, get_or_404, get_settings, redirect, render
 
 router = APIRouter()
@@ -62,7 +63,9 @@ def hooks_ai(pid: int, db: Session = Depends(get_db), settings=Depends(get_setti
 @router.post("/pautas/{pid}/hooks/import")
 async def hooks_import(pid: int, request: Request, db: Session = Depends(get_db)):
     p = get_or_404(db, Pauta, pid)
-    data = await form_data(request)
+    data = await form_data(request, max_part_size=IMPORT_FORM_FIELD_BYTES)
+    if len(data.get("payload", "").encode("utf-8")) > MAX_IMPORT_BYTES:
+        return redirect(f"/pautas/{pid}/hooks", err="JSON grande demais: o limite de importação é 2 MB. Nada foi importado.")
     try:
         payload = parse_payload(HooksPayload, data.get("payload", ""))
     except ValueError as e:

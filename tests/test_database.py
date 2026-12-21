@@ -202,7 +202,7 @@ def test_app_startup_on_existing_database_keeps_data(tmp_path):
     db = make_legacy(tmp_path / "dml.db")
     before = dump(db)
     s = Settings(database_url=url(db), log_dir=tmp_path / "logs", backup_dir=tmp_path / "bk", request_delay=0)
-    client = TestClient(create_app(s), follow_redirects=False)
+    client = TestClient(create_app(s), base_url="http://127.0.0.1:8000", follow_redirects=False)
     assert client.get("/pautas").status_code == 200
     assert "Pauta de teste" in client.get("/pautas").text
     client.app.state.db.engine.dispose()
