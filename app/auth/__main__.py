@@ -55,7 +55,8 @@ def cmd_criar_usuario(settings, args) -> int:
             finally:
                 password = confirm = None  # noqa: F841 - não manter a senha em memória além do necessário
             print(f"Administrador '{user.username}' criado. Só o hash da senha foi guardado.")
-            print("Observação: o login na interface web ainda não existe (próxima etapa).")
+            print("Para entrar, inicie o servidor (python -m app) e abra /login no navegador "
+                  "com este usuário e a senha que você acabou de definir.")
             return 0
     finally:
         db.engine.dispose()
