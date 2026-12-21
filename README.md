@@ -34,7 +34,7 @@ A aplicação exige **login** (Etapa 3.3) e funciona **só no próprio computado
 
 - `DML_HOST` só aceita `127.0.0.1` (padrão), `localhost` ou `::1`; qualquer outro valor (ex.: `0.0.0.0`) faz o servidor **recusar a inicialização**. Não há exceção.
 - Só são aceitas requisições com cabeçalho `Host` local (`127.0.0.1`, `localhost` ou `[::1]`, em qualquer porta). Isso bloqueia ataques de *DNS rebinding*.
-- Ações que alteram dados (POST/PUT/PATCH/DELETE) só são aceitas se o `Origin` — ou, na falta dele, o `Referer` — for a própria aplicação. Formulários enviados por outros sites recebem **403** e nada é alterado. Se aparecer esse erro ao usar a aplicação, abra-a pelo endereço local (ex.: http://127.0.0.1:8000) e verifique se alguma extensão do navegador remove esses cabeçalhos.
+- Ações que alteram dados (POST/PUT/PATCH/DELETE) só são aceitas se o `Origin` — ou, na falta dele, o `Referer` — for a própria aplicação, e se trouxerem o **token CSRF** da sessão (veja abaixo). Formulários enviados por outros sites recebem **403** e nada é alterado. Se aparecer esse erro ao usar a aplicação, abra-a pelo endereço local (ex.: http://127.0.0.1:8000) e verifique se alguma extensão do navegador remove esses cabeçalhos.
 - Cabeçalhos de segurança em todas as respostas: `X-Frame-Options: DENY`, `Content-Security-Policy` (scripts só do próprio servidor; não pode ser aberta dentro de outro site), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - Importações (CSV de pautas, JSON de ganchos e roteiros): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
 
@@ -57,6 +57,14 @@ Variáveis (no `.env`; valor inválido ou fora do intervalo volta ao padrão, co
 | `DML_LOGIN_WINDOW_MINUTES` | 15 | 1–1440 |
 | `DML_LOGIN_LOCK_MINUTES` | 15 | 1–1440 |
 | `DML_COOKIE_SECURE` | false | true/false (true só com HTTPS) |
+
+- **Sessão encerrada:** se a sessão terminar (expirou ou foi encerrada) com uma página aberta, a tela de login avisa: "Sua sessão terminou. Entre de novo para continuar." Se você estava enviando um formulário, o aviso diz também que **a última ação não foi executada**.
+
+### Token CSRF (Etapa 3.4)
+
+Todo formulário que altera dados leva um campo oculto `csrf_token`, derivado da sessão atual (HMAC-SHA256 do token da sessão; nada novo no banco, sem migração). Toda requisição POST/PUT/PATCH/DELETE sem esse token, ou com o token de outra sessão, recebe **403** e **nada é alterado**. A única exceção é o próprio `POST /login`, que ainda não tem sessão e continua protegido pelas checagens de `Host` e `Origin`/`Referer`. O **Sair** também exige o token.
+
+Se aparecer "Envio recusado: não foi possível confirmar que este formulário pertence à sua sessão atual", em geral a página foi aberta antes de você sair e entrar de novo (por exemplo, em outra aba). Use **Voltar à página anterior**, confira os dados (o texto digitado costuma ser mantido) e envie de novo. **Não recarregue a página do erro**: isso reenviaria o mesmo token antigo. O valor do token nunca aparece em logs, URLs ou mensagens de erro.
 
 **Avisos:** sem HTTPS, a aplicação continua restrita a `127.0.0.1`; não a exponha na rede. Guarde a senha num gerenciador de senhas: **a redefinição de senha só chega na Etapa 3.6**. Restaurar um backup encerra as sessões que vieram dele (só a de quem restaurou pela tela continua).
 
@@ -194,7 +202,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
-313 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+351 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 

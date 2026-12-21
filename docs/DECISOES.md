@@ -110,3 +110,17 @@ Um backup guarda as sessões ativas naquele momento; sem isso, restaurá-lo fari
 **2026-12-21 · Banco desatualizado não abre a aplicação sem login.**
 Se a verificação de sessão falhar por erro do banco (ex.: backup antigo restaurado sem as tabelas de sessão), a resposta é 503 com instrução de rodar `status`/`migrar`, nunca acesso sem login.
 
+**2026-12-21 · Etapa 3.4: token CSRF derivado da sessão, sem migração.**
+`csrf = base64url(HMAC-SHA256(chave = token puro da sessão, "dml-csrf-v1"))`. O token puro só existe no cookie HttpOnly (o banco guarda o SHA-256), então quem não tem o cookie não calcula o token, e o valor no HTML não revela a sessão. Muda a cada login, vale em várias abas e sobrevive a reinícios. Descartados: token aleatório no banco (migração 0004 sem ganho), chave do servidor em memória (invalidaria formulários a cada reinício), chave em arquivo/`.env` (segredo novo para administrar), token por requisição (quebra abas e o botão voltar), bibliotecas externas (dependência nova).
+
+**2026-12-21 · Validação central por dependência global do FastAPI.**
+`FastAPI(dependencies=[Depends(require_csrf)])`: vale para todas as rotas, inclusive as incluídas depois, e roda antes da função da rota. Não é middleware para não ler o corpo duas vezes: o Starlette guarda o formulário lido, e a checagem e `form_data` usam o mesmo limite por campo (`form_part_limit`), o que mantém a importação de JSON entre 1 e 2 MB funcionando; o 413 do limite de 2 MB continua vindo antes. Comparação com `hmac.compare_digest`; campo presente uma única vez e em ASCII. Os testes percorrem as rotas dentro dos grupos (`_IncludedRouter`) do FastAPI, exigem pelo menos as 42 rotas POST atuais e falham se uma rota ficar sem a dependência (inclusive rota Starlette pura ou `Mount` novo).
+
+**2026-12-21 · Isenção única e exata: `POST /login`.**
+O login ainda não tem sessão. Ele continua protegido por `Host`, `Origin`/`Referer`, SameSite=Strict e uso só em loopback; um CSRF de login só conseguiria entrar na conta do atacante, o que exigiria a senha do único administrador. Descartado o token pré-sessão (cookie próprio) por complexidade sem ganho real aqui. Testes falham se surgir outra isenção, em rota ou em formulário.
+
+**2026-12-21 · Recusa por 403 com texto fixo, sem mandar recarregar.**
+Recarregar a página do erro reenviaria o mesmo token antigo; por isso a mensagem orienta a voltar, conferir e reenviar, e a página de erro ganhou o botão "Voltar à página anterior". Validado no Chromium: aba antiga, logout e novo login em outra aba, envio recusado (403), voltar com o texto preservado e o token novo, reenvio aceito. O campo oculto tem `autocomplete="off"` como defesa extra para navegadores que restauram campos ocultos ao voltar (no Chromium não foi necessário). O log registra só o motivo (ausente, inválido, sem sessão), nunca o valor.
+
+**2026-12-21 · Aviso de sessão encerrada com texto fixo.**
+Quando havia um cookie de sessão que já não vale, o redirecionamento para `/login` leva só um código (`aviso=sessao` em GET, `aviso=sessao-acao` em alteração) e o servidor mostra um de dois textos fixos; a frase "a última ação não foi executada" só aparece no segundo caso. Qualquer outro valor é ignorado e nunca exibido. Logout voluntário apaga o cookie, então não gera aviso.
