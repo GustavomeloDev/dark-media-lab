@@ -5,18 +5,23 @@ Tudo roda em bancos temporários. As senhas são geradas a cada execução.
 import secrets
 import sqlite3
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import DatabaseError
 
 from app.auth import __main__ as auth_cli
 from app.auth import login as login_mod
 from app.auth import passwords as pw
+from app.auth.accounts import only_account, reset_password
+from app.auth.passwords import AccountError
 from app.auth.sessions import COOKIE_NAME
-from app.models import LoginAttempt, UserSession
+from app.models import LoginAttempt, User, UserSession
 
-from .conftest import TEST_USER, add_user, make_client
+from .conftest import TEST_USER, add_user, make_client, open_session
+from .test_database import dump
 
 
 # ---------------------------------------------------------------- utilitários
@@ -177,7 +182,6 @@ def test_control_characters_are_refused_when_creating(cli, app, new_password, ca
     assert "Nada foi criado" in out.err and "Traceback" not in out.err
     for part in (password, new_password[:8], new_password[8:], repr(char)):
         assert part not in out.out + out.err
-    from app.models import User
     assert rows(app, User) == []
 
 
@@ -197,3 +201,87 @@ def test_existing_account_with_control_character_can_still_log_in(app, new_passw
 
 def test_ordinary_unicode_and_inner_spaces_are_accepted():
     pw.validate_password("frase com espaços, çã e 🔑", TEST_USER)
+
+
+# ---------------------------------------------------------------- transação da redefinição
+def reset(app, account, new_hash):
+    with app.state.db.SessionLocal() as s:
+        reset_password(s, account, new_hash, app.state.clock())
+
+
+def account_of(app):
+    with app.state.db.SessionLocal() as s:
+        return only_account(s)
+
+
+@pytest.fixture
+def busy_account(app, user):
+    """Conta com duas sessões ativas e bloqueada por falhas; outro nome também bloqueado."""
+    tokens = [open_session(app), open_session(app)]
+    now = app.state.clock()
+    with app.state.db.SessionLocal() as s:
+        for name in (TEST_USER, "outro"):
+            s.add_all(LoginAttempt(username=name, attempted_at=now - timedelta(seconds=i), succeeded=False)
+                      for i in range(5))
+        s.commit()
+    return tokens
+
+
+def test_reset_changes_hash_ends_sessions_and_clears_only_this_lock(app, busy_account, test_password, new_password,
+                                                                    new_password_hash):
+    assert web_login(app, test_password)[1].status_code == 429
+    reset(app, account_of(app), new_password_hash)
+    for token in busy_account:
+        r = make_client(app, token).get("/")
+        assert r.status_code == 303 and r.headers["location"].startswith("/login")
+    assert web_login(app, test_password)[1].status_code == 401
+    assert web_login(app, new_password)[1].status_code == 303
+    assert web_login(app, new_password, username="outro")[1].status_code == 429, "outros nomes seguem bloqueados"
+
+
+TRIGGERS = {
+    "sessoes": "CREATE TRIGGER falha BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'falha simulada'); END",
+    "tentativas": "CREATE TRIGGER falha BEFORE DELETE ON login_attempts BEGIN SELECT RAISE(ABORT, 'falha simulada'); END",
+}
+
+
+@pytest.mark.parametrize("step", TRIGGERS)
+def test_failure_in_the_middle_of_the_write_changes_nothing(app, busy_account, db_file, new_password_hash, step):
+    """O erro vem do próprio SQLite, depois de o hash novo já ter sido escrito na transação."""
+    account, before = account_of(app), dump(db_file)
+    execute(db_file, (TRIGGERS[step], ()))
+    with pytest.raises(DatabaseError, match="falha simulada") as e:
+        reset(app, account, new_password_hash)
+    assert new_password_hash not in str(e.value) and account.password_hash not in str(e.value)
+    assert dump(db_file) == before
+    execute(db_file, ("DROP TRIGGER falha", ()))
+    reset(app, account, new_password_hash)  # sem a falha, o mesmo pedido funciona
+
+
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
+def test_failure_or_interruption_at_the_commit_changes_nothing(app, busy_account, db_file, new_password_hash, error):
+    account, before = account_of(app), dump(db_file)
+    with app.state.db.SessionLocal() as s:
+        def fail():
+            raise error
+        s.commit = fail
+        with pytest.raises(error):
+            reset_password(s, account, new_password_hash, app.state.clock())
+        # A trava já foi solta, com a sessão ainda aberta.
+        execute(db_file, ("UPDATE users SET is_active = is_active", ()), timeout=0)
+    assert dump(db_file) == before
+
+
+@pytest.mark.parametrize("sql", ["UPDATE users SET password_hash = 'outro'", "UPDATE users SET is_active = 0",
+                                 "DELETE FROM users"])
+def test_reset_is_refused_if_the_account_changed_meanwhile(app, busy_account, db_file, new_password_hash, sql):
+    account = account_of(app)
+    execute(db_file, (sql, ()))
+    before = dump(db_file)
+    with pytest.raises(AccountError, match="mudou enquanto a senha era digitada"):
+        reset(app, account, new_password_hash)
+    assert dump(db_file) == before
+
+
+def test_account_repr_never_shows_the_hash(app, user, test_password_hash):
+    assert test_password_hash not in repr(account_of(app))
