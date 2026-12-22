@@ -9,6 +9,7 @@ import sqlite3
 import sys
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from alembic import command
@@ -22,7 +23,9 @@ from app.auth.accounts import only_account, reset_password
 from app.auth.passwords import AccountError
 from app.auth.sessions import COOKIE_NAME
 from app.config import Settings
+from app.dbtools import backup as bk
 from app.dbtools import migrations as mig
+from app.dbtools.__main__ import main as dbtools_cli
 from app.models import LoginAttempt, User, UserSession
 
 from .conftest import TEST_USER, add_user, make_client, open_session
@@ -479,3 +482,56 @@ def test_help_lists_the_command(cli, capsys):
     with pytest.raises(SystemExit) as e:
         cli(["--help"])
     assert e.value.code == 0 and "redefinir-senha" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- restauração de backup
+BEFORE = "A senha de login voltará a ser a que valia quando este backup foi feito"
+AFTER = "A senha de login agora é a que valia quando o backup foi feito"
+
+
+def reset_ok(cli, password):
+    assert cli(RESET, senhas=[password] * 2, respostas=["REDEFINIR"])[0] == 0
+
+
+def test_web_restore_warns_and_brings_the_old_password_back(app, user, cli, settings, test_password, new_password):
+    b = bk.create_backup(settings.database_url, settings.backup_dir, label="senha-antiga")
+    reset_ok(cli, new_password)
+    c, _ = web_login(app, new_password)
+    page = c.get("/database/restore", params={"name": b.name}).text
+    assert BEFORE in page and "redefinir-senha" in page
+    r = c.post("/database/restore", data={"name": b.name, "confirmacao": "RESTAURAR", "entendo": "1"})
+    assert AFTER in parse_qs(urlsplit(r.headers["location"]).query)["ok"][0]
+    # A sessão era posterior ao backup: quem restaurou cai no login, onde o texto fixo explica a senha.
+    r = c.get("/database")
+    assert r.status_code == 303 and "Depois de restaurar um backup, vale a senha" in c.get(r.headers["location"]).text
+    assert web_login(app, new_password)[1].status_code == 401
+    assert web_login(app, test_password)[1].status_code == 303
+    reset_ok(cli, new_password)  # uma nova redefinição resolve
+    assert web_login(app, new_password)[1].status_code == 303
+    assert web_login(app, test_password)[1].status_code == 401
+
+
+def test_cli_restore_warns_before_confirming_and_after(app, user, settings, monkeypatch, capsys):
+    b = bk.create_backup(settings.database_url, settings.backup_dir, label="cli")
+    monkeypatch.setattr("app.dbtools.__main__.get_settings", lambda: settings)
+    app.state.db.engine.dispose()
+    assert dbtools_cli(["restaurar", str(b.path), "--confirmar", "não"]) != 0
+    out = capsys.readouterr().out
+    assert BEFORE in out and AFTER not in out
+    assert dbtools_cli(["restaurar", str(b.path), "--confirmar", "RESTAURAR"]) == 0
+    assert AFTER in capsys.readouterr().out
+
+
+def test_backup_without_account_points_to_criar_usuario(app, settings, test_password_hash):
+    b = bk.create_backup(settings.database_url, settings.backup_dir, label="sem-conta")
+    add_user(app, test_password_hash)
+    c = make_client(app, open_session(app))
+    page = c.get("/database/restore", params={"name": b.name}).text
+    assert "não tem conta de administrador" in page and "criar-usuario" in page and BEFORE not in page
+    r = c.post("/database/restore", data={"name": b.name, "confirmacao": "RESTAURAR", "entendo": "1"})
+    assert "criar-usuario" in parse_qs(urlsplit(r.headers["location"]).query)["ok"][0]
+
+
+def test_login_page_explains_how_to_reset(anon):
+    page = anon.get("/login").text
+    assert "python -m app.auth redefinir-senha" in page and "ainda não está disponível" not in page

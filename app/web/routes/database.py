@@ -68,7 +68,8 @@ def restore_confirm(request: Request, name: str = "", settings=Depends(get_setti
     path = _db_file(settings)
     current = bk.verify_file(path, full=False) if path and path.exists() else None
     return render(request, "database_restore.html", info=info, current=current,
-                  head=mig.head_revision(), confirm_word=bk.CONFIRM_WORD)
+                  head=mig.head_revision(), confirm_word=bk.CONFIRM_WORD,
+                  password_notice=bk.password_notice(info.check))
 
 
 @router.post("/database/restore")
@@ -94,6 +95,7 @@ async def restore_do(request: Request, settings=Depends(get_settings)):
     msg = f"Banco restaurado de {p.name} ({r.check.total_rows} registros)."
     if r.safety_backup:
         msg += f" O banco anterior foi salvo em {r.safety_backup.name}."
+    msg += f" {bk.password_notice(r.check, restored=True)}."
     state = mig.inspect_state(settings.database_url)
     if state.kind == "legado":
         msg += " " + mig.legacy_result_message(mig.migrate(settings.database_url, settings.backup_dir))

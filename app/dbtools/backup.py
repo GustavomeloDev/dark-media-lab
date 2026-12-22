@@ -30,11 +30,24 @@ class VerifyResult:
     errors: list[str] = field(default_factory=list)
     revision: str | None = None
     legacy: bool = False
-    counts: dict[str, int] = field(default_factory=dict)
+    counts: dict[str, int] = field(default_factory=dict)  # só as tabelas da v0.1
+    has_account: bool = False
 
     @property
     def total_rows(self) -> int:
         return sum(self.counts.values())
+
+
+def password_notice(check: VerifyResult, restored: bool = False) -> str:
+    """Aviso sobre a conta de login ao restaurar este backup: a senha daquela época volta a valer."""
+    if not check.has_account:
+        cmd = "python -m app.auth criar-usuario"
+        return (f"O backup não tinha conta de administrador. Crie uma no terminal: {cmd}" if restored else
+                f"Este backup não tem conta de administrador. Depois de restaurar, crie uma no terminal: {cmd}")
+    cmd = "python -m app.auth redefinir-senha"
+    return (f"A senha de login agora é a que valia quando o backup foi feito. Se não lembrar dela, rode no terminal: {cmd}"
+            if restored else "A senha de login voltará a ser a que valia quando este backup foi feito. Se não lembrar "
+                             f"dela, depois de restaurar rode no terminal: {cmd}")
 
 
 @dataclass
@@ -93,6 +106,7 @@ def verify_file(path: Path, full: bool = True) -> VerifyResult:
                 res.errors.append("Esquema sem versão e diferente da v0.1: " + "; ".join(diffs[:5]))
         for t in sorted(tables & baseline_tables()):
             res.counts[t] = conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]
+        res.has_account = "users" in tables and conn.execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None
     except sqlite3.DatabaseError as e:
         res.errors.append(f"Arquivo corrompido: {e}")
     finally:
