@@ -66,7 +66,7 @@ Todo formulário que altera dados leva um campo oculto `csrf_token`, derivado da
 
 Se aparecer "Envio recusado: não foi possível confirmar que este formulário pertence à sua sessão atual", em geral a página foi aberta antes de você sair e entrar de novo (por exemplo, em outra aba). Use **Voltar à página anterior**, confira os dados (o texto digitado costuma ser mantido) e envie de novo. **Não recarregue a página do erro**: isso reenviaria o mesmo token antigo. O valor do token nunca aparece em logs, URLs ou mensagens de erro.
 
-**Avisos:** sem HTTPS, a aplicação continua restrita a `127.0.0.1`; não a exponha na rede. Guarde a senha num gerenciador de senhas: **a redefinição de senha só chega na Etapa 3.6**. Restaurar um backup encerra as sessões que vieram dele (só a de quem restaurou pela tela continua).
+**Avisos:** sem HTTPS, a aplicação continua restrita a `127.0.0.1`; não a exponha na rede. Guarde a senha num gerenciador de senhas: se esquecer, veja [Redefinir a senha](#redefinir-a-senha-etapa-35). Restaurar um backup encerra as sessões que vieram dele (só a de quem restaurou pela tela continua).
 
 ### Conta de administrador (Etapa 3.2)
 
@@ -83,11 +83,32 @@ Windows:
 ```
 
 - A senha é digitada duas vezes, sem aparecer na tela. Ela nunca é aceita por argumento, variável de ambiente, arquivo ou redirecionamento: sem terminal interativo o comando recusa.
-- Senha: de 12 a 256 caracteres, sem regras de composição (frases longas são boas senhas), diferente do nome de usuário.
+- Senha: de 12 a 256 caracteres, sem regras de composição (frases longas são boas senhas), diferente do nome de usuário. Espaços no início e no fim fazem parte da senha. Caracteres de controle são recusados: costumam aparecer quando a colagem falha no terminal; nesse caso, digite a senha.
 - Nome de usuário: 3 a 32 caracteres, letras `a-z` (sem acento), números, `.`, `-` ou `_`; convertido para minúsculas.
 - Só um administrador é permitido nesta versão.
 - Só o hash da senha é guardado (scrypt com sal aleatório). A senha e o hash nunca aparecem na tela nem nos logs.
 - O banco precisa estar na revisão mais recente (veja abaixo).
+
+### Redefinir a senha (Etapa 3.5)
+
+Só pelo terminal, na pasta do projeto. Não é preciso saber a senha atual nem parar o servidor.
+
+```bash
+.venv/bin/python -m app.auth redefinir-senha
+```
+
+Windows:
+
+```bash
+.venv\Scripts\python -m app.auth redefinir-senha
+```
+
+O comando mostra o banco e a conta, pede a senha nova duas vezes (mesmas regras acima) e só grava depois que você digitar `REDEFINIR`. Qualquer outra resposta, ou Ctrl+C, cancela sem alterar nada.
+
+- A troca da senha, o encerramento de **todas** as sessões e a remoção do bloqueio por tentativas são gravados juntos: ou tudo, ou nada. Páginas abertas vão pedir login na próxima ação.
+- Se o banco estiver ocupado, o comando avisa e nada muda; tente de novo.
+- Sem conta criada, use `criar-usuario`. Conta inativa não é reativada. Com migração pendente, rode antes `python -m app.dbtools migrar`.
+- Backups antigos guardam a senha antiga: veja [Restaurar um backup](#restaurar-um-backup).
 
 No Windows, use `.venv\Scripts\python` no lugar de `.venv/bin/python` (exemplos abaixo).
 
@@ -178,6 +199,8 @@ Windows:
 
 Garantias: o backup passa por verificação completa antes (arquivo inválido nunca é restaurado); um backup automático do banco atual (`…-pre-restauracao.db`) é criado antes da substituição; o resultado é verificado e, se falhar, o estado anterior é reposto. Para desfazer uma restauração, restaure o arquivo `pre-restauracao`.
 
+**A senha também volta no tempo:** depois de restaurar, vale a senha da época do backup, mesmo que você a tenha trocado depois. A tela e o terminal avisam antes de confirmar. Se não lembrar dela, ou se a troca foi por suspeita de vazamento, rode `redefinir-senha` logo após restaurar. Backup sem conta (anterior à Etapa 3.2): use `criar-usuario`. Backup de revisão anterior: rode primeiro `python -m app.dbtools migrar`.
+
 ### Desenvolvimento: criar uma nova migração
 
 Depois de alterar `app/models.py`:
@@ -202,7 +225,7 @@ No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login`
 .venv/bin/python -m pytest -q
 ```
 
-351 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+421 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 70 de redefinição de senha). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 

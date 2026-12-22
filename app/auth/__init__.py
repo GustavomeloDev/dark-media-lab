@@ -1,5 +1,5 @@
-"""Contas de usuário (Etapa 3.2): hash de senha, validação e criação do administrador.
+"""Contas, login, sessões e token CSRF.
 
-Ainda não há login, sessão nem proteção de rotas (Etapas 3.3 a 3.6).
-Criação de conta somente pelo terminal: `python -m app.auth criar-usuario`.
+Conta única de administrador, criada e com senha redefinida somente pelo terminal:
+`python -m app.auth criar-usuario` e `python -m app.auth redefinir-senha`.
 """
