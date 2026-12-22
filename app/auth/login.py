@@ -14,6 +14,10 @@ Regras:
 
 As tentativas são serializadas por um lock do processo: duas requisições simultâneas não
 conseguem passar juntas pela checagem do limite.
+
+A senha pode ser trocada por OUTRO processo (`python -m app.auth redefinir-senha`) enquanto o
+scrypt roda. Por isso, com a trava de escrita do banco já obtida, o hash e a situação da conta
+são relidos: se mudaram, o login é recusado e nenhuma sessão é criada (Etapa 3.5).
 """
 import logging
 import threading
@@ -78,9 +82,17 @@ def locked_until(db: Session, key: str, now: datetime, policy: ThrottlePolicy) -
     return until if until is not None and now < until else None
 
 
-def _record(db: Session, key: str, now: datetime, succeeded: bool, policy: ThrottlePolicy) -> None:
-    db.add(LoginAttempt(username=key, attempted_at=now, succeeded=succeeded))
+def _cleanup(db: Session, now: datetime, policy: ThrottlePolicy) -> None:
+    """Apaga tentativas antigas. É a primeira escrita da transação: mesmo sem nada a apagar,
+    obtém a trava de escrita do SQLite, mantida até o commit."""
     db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - policy.window - policy.lock))
+
+
+def _unchanged(db: Session, user: User) -> bool:
+    """A conta ainda está ativa e com o hash que acabou de ser verificado? Chamar só com a trava de
+    escrita. Lê as COLUNAS: `select(User)` devolveria o objeto antigo guardado na sessão."""
+    row = db.execute(select(User.password_hash, User.is_active).where(User.id == user.id)).first()
+    return row is not None and row.is_active and row.password_hash == user.password_hash
 
 
 def attempt_login(db: Session, username, password, now: datetime, throttle: ThrottlePolicy,
@@ -95,8 +107,9 @@ def attempt_login(db: Session, username, password, now: datetime, throttle: Thro
         except AccountError:
             user = None  # nome em formato inválido: tratado como inexistente
         ok = verify_password_or_dummy(password, user.password_hash if user is not None else None)
-        ok = ok and user.is_active
-        _record(db, key, now, ok, throttle)
+        _cleanup(db, now, throttle)  # obtém a trava de escrita; só depois dela a releitura vale
+        ok = ok and _unchanged(db, user)
+        db.add(LoginAttempt(username=key, attempted_at=now, succeeded=ok))
         if not ok:
             db.commit()
             if locked_until(db, key, now, throttle) is not None:
