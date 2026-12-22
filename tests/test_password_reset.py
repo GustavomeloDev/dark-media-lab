@@ -2,6 +2,8 @@
 
 Tudo roda em bancos temporários. As senhas são geradas a cada execução.
 """
+import getpass
+import logging
 import secrets
 import sqlite3
 import sys
@@ -9,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from alembic import command
 from sqlalchemy import select
 from sqlalchemy.exc import DatabaseError
 
@@ -18,10 +21,12 @@ from app.auth import passwords as pw
 from app.auth.accounts import only_account, reset_password
 from app.auth.passwords import AccountError
 from app.auth.sessions import COOKIE_NAME
+from app.config import Settings
+from app.dbtools import migrations as mig
 from app.models import LoginAttempt, User, UserSession
 
 from .conftest import TEST_USER, add_user, make_client, open_session
-from .test_database import dump
+from .test_database import dump, make_legacy, sha, url
 
 
 # ---------------------------------------------------------------- utilitários
@@ -285,3 +290,192 @@ def test_reset_is_refused_if_the_account_changed_meanwhile(app, busy_account, db
 
 def test_account_repr_never_shows_the_hash(app, user, test_password_hash):
     assert test_password_hash not in repr(account_of(app))
+
+
+# ---------------------------------------------------------------- comando redefinir-senha
+RESET = ["redefinir-senha"]
+
+
+def test_command_changes_the_password_with_the_server_running(app, cli, busy_account, test_password, new_password,
+                                                              capsys):
+    assert web_login(app, test_password)[1].status_code == 429, "conta bloqueada antes"
+    code, prompts = cli(RESET, senhas=[new_password, new_password], respostas=["REDEFINIR"])
+    out = capsys.readouterr()
+    assert code == 0, out.err
+    assert prompts == ["Nova senha: ", "Repita a nova senha: ", "Digite REDEFINIR para confirmar: "]
+    assert f"Conta: {TEST_USER}" in out.out and "redefinida" in out.out
+    assert "Backups antigos guardam a senha antiga" in out.out
+    for token in busy_account:
+        r = make_client(app, token).get("/pautas")
+        assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Fpautas&aviso=sessao"
+    assert web_login(app, test_password)[1].status_code == 401
+    assert web_login(app, new_password)[1].status_code == 303
+
+
+@pytest.mark.parametrize("before,after", SPACES)
+def test_password_with_outer_spaces_reset_in_the_terminal_logs_in_on_the_web(app, user, cli, new_password,
+                                                                            before, after):
+    password = before + new_password + after
+    assert cli(RESET, senhas=[password, password], respostas=["REDEFINIR"])[0] == 0
+    assert web_login(app, new_password)[1].status_code == 401, "sem os espaços é outra senha"
+    assert web_login(app, password)[1].status_code == 303
+
+
+@pytest.mark.parametrize("answers", [
+    {"respostas": [""]}, {"respostas": ["redefinir"]}, {"respostas": ["s"]},
+    {"respostas": [KeyboardInterrupt]}, {"respostas": [EOFError]},
+    {"senhas": [KeyboardInterrupt]}, {"senhas": ["x" * 12, EOFError]}])
+def test_cancelling_changes_nothing(cli, busy_account, db_file, new_password, capsys, answers):
+    before = dump(db_file)
+    code, _ = cli(RESET, **{"senhas": [new_password, new_password], **answers})
+    assert code == 1 and "Nada foi alterado" in capsys.readouterr().err
+    assert dump(db_file) == before
+
+
+@pytest.mark.parametrize("first,second,message", [
+    ("a" * 12, "a" * 13, "não coincidem"), ("curta", "curta", "pelo menos 12"), ("a" * 257, "a" * 257, "no máximo 256"),
+    ("abc\x16" * 4, "abc\x16" * 4, "digite a senha em vez de colar")])
+def test_invalid_passwords_change_nothing_and_are_not_shown(cli, user, db_file, capsys, first, second, message):
+    before = dump(db_file)
+    code, prompts = cli(RESET, senhas=[first, second])
+    out = capsys.readouterr()
+    assert code == 1 and message in out.err and "Nada foi alterado" in out.err
+    assert len(prompts) == 2, "nem pede a confirmação"
+    assert first not in out.out + out.err and "\x16" not in out.out + out.err
+    assert dump(db_file) == before
+
+
+def test_password_equal_to_username_is_refused(app, cli, test_password_hash, capsys):
+    add_user(app, test_password_hash, username="administrador")
+    assert cli(RESET, senhas=["Administrador"] * 2)[0] == 1
+    assert "igual ao nome de usuário" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("case,message", [("nenhum", "criar-usuario"), ("inativo", "inativa"), ("dois", "mais de um")])
+def test_unexpected_accounts_are_refused_before_asking_the_password(app, cli, db_file, test_password_hash, capsys,
+                                                                    case, message):
+    if case != "nenhum":
+        add_user(app, test_password_hash, active=case != "inativo")
+    if case == "dois":
+        add_user(app, test_password_hash, username="segundo")
+    before = dump(db_file)
+    code, prompts = cli(RESET)
+    err = capsys.readouterr().err
+    assert code == 1 and prompts == [] and message in err and "Nada foi alterado" in err
+    assert dump(db_file) == before
+
+
+def test_non_interactive_input_is_refused(cli, user, db_file, capsys):
+    before = dump(db_file)
+    code, prompts = cli(RESET, tty=False)
+    assert code == 2 and prompts == [] and "terminal interativo" in capsys.readouterr().err
+    assert dump(db_file) == before
+
+
+@pytest.mark.parametrize("kind,message", [("pendente", "app.dbtools migrar"), ("legado", "app.dbtools migrar"),
+                                          ("vazio", "ainda não existe")])
+def test_database_not_ready_is_refused_and_untouched(tmp_path, monkeypatch, capsys, kind, message):
+    db = tmp_path / "antigo.db"
+    if kind == "pendente":
+        mig._run(url(db), lambda cfg: command.upgrade(cfg, "0002"))
+    elif kind == "legado":
+        make_legacy(db)
+    before = sha(db) if db.exists() else None
+    s = Settings(database_url=url(db), log_dir=tmp_path / "logs", backup_dir=tmp_path / "bk")
+    monkeypatch.setattr(auth_cli, "get_settings", lambda: s)
+    monkeypatch.setattr(sys, "stdin", FakeStdin())
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": pytest.fail("não deveria pedir senha"))
+    assert auth_cli.main(RESET) == 2 and message in capsys.readouterr().err
+    assert (sha(db) if db.exists() else None) == before
+
+
+def test_busy_database_gives_a_clear_message_and_changes_nothing(app, user, cli, db_file, new_password, capsys,
+                                                                 monkeypatch):
+    before = dump(db_file)
+    original = auth_cli.reset_password
+
+    def without_waiting(s, *args):  # não espera os 5 s do driver
+        s.connection().exec_driver_sql("PRAGMA busy_timeout = 0")
+        return original(s, *args)
+
+    monkeypatch.setattr(auth_cli, "reset_password", without_waiting)
+    other = sqlite3.connect(db_file)
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        code, _ = cli(RESET, senhas=[new_password] * 2, respostas=["REDEFINIR"])
+    finally:
+        other.close()
+    err = capsys.readouterr().err
+    assert code == 1 and "ocupado" in err and "Nada foi alterado" in err
+    assert "locked" not in err and "Traceback" not in err and "UPDATE" not in err
+    assert dump(db_file) == before
+
+
+@pytest.mark.parametrize("when,code,message", [("antes", 1, "Nada foi alterado"), ("depois", 0, "redefinida")])
+def test_interruption_while_writing_reports_what_really_happened(app, user, cli, test_password, new_password, capsys,
+                                                                 monkeypatch, when, code, message):
+    original = auth_cli.reset_password
+
+    def interrupted(*args):
+        if when == "depois":
+            original(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(auth_cli, "reset_password", interrupted)
+    assert cli(RESET, senhas=[new_password] * 2, respostas=["REDEFINIR"])[0] == code
+    out = capsys.readouterr()
+    assert message in out.out + out.err
+    assert web_login(app, new_password if when == "depois" else test_password)[1].status_code == 303
+
+
+def test_write_error_is_reported_without_details(app, busy_account, cli, db_file, new_password, capsys):
+    before = dump(db_file)
+    execute(db_file, (TRIGGERS["tentativas"], ()))
+    assert cli(RESET, senhas=[new_password] * 2, respostas=["REDEFINIR"])[0] == 1
+    err = capsys.readouterr().err
+    assert "Nada foi alterado" in err and "falha simulada" not in err and "Traceback" not in err
+    assert dump(db_file) == before
+
+
+@pytest.mark.parametrize("argv", [["redefinir-senha", "--senha", "{pw}"], ["redefinir-senha", "{pw}"],
+                                  ["redefinir-senha", "--senha={pw}"], ["criar-usuario", "--senha", "{pw}"], ["{pw}"]])
+def test_password_as_argument_is_refused_and_never_echoed(cli, new_password, capsys, argv):
+    with pytest.raises(SystemExit) as e:
+        cli([a.format(pw=new_password) for a in argv])
+    out = capsys.readouterr()
+    assert e.value.code == 2 and "nunca é aceita como argumento" in out.err
+    assert new_password not in out.out + out.err
+
+
+@pytest.mark.parametrize("argv", [CREATE, RESET])
+def test_terminal_that_cannot_hide_typing_is_refused(app, cli, test_password_hash, monkeypatch, capsys, argv):
+    if argv == RESET:
+        add_user(app, test_password_hash)
+    monkeypatch.setattr(sys, "stdin", FakeStdin())
+    # O getpass real, no caminho em que ele só avisaria e mostraria a senha digitada.
+    monkeypatch.setattr("getpass.getpass", getpass.fallback_getpass)
+    assert auth_cli.main(argv) == 1
+    assert "não consegue esconder" in capsys.readouterr().err
+
+
+def test_no_secret_in_output_logs_or_database_bytes(app, user, cli, settings, db_file, test_password, new_password,
+                                                    test_password_hash, caplog, capsys):
+    caplog.set_level(logging.DEBUG)
+    web_login(app, test_password)
+    assert cli(RESET, senhas=[new_password] * 2, respostas=["REDEFINIR"])[0] == 0
+    web_login(app, new_password)
+    out = capsys.readouterr()
+    stored = rows(app, User)[0].password_hash
+    assert stored != test_password_hash
+    files = "".join(p.read_text(encoding="utf-8") for p in Path(settings.log_dir).glob("*.log*"))
+    for text in (out.out, out.err, caplog.text, files):
+        for secret in (test_password, new_password, test_password_hash, stored, "scrypt$"):
+            assert secret not in text
+    assert "senha redefinida" in caplog.text
+    assert new_password.encode() not in db_file.read_bytes()
+
+
+def test_help_lists_the_command(cli, capsys):
+    with pytest.raises(SystemExit) as e:
+        cli(["--help"])
+    assert e.value.code == 0 and "redefinir-senha" in capsys.readouterr().out
