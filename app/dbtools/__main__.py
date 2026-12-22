@@ -96,6 +96,7 @@ def cmd_restaurar(s, a):
     print(f"Backup: {arq} ({v.total_rows} registros, revisão {v.revision or 'v0.1 sem versão'})")
     print(f"Isto SUBSTITUI todo o conteúdo de {s.database_url}.")
     print("Um backup do banco atual será criado antes. Pare o servidor (python -m app) antes de continuar.")
+    print(f"ATENÇÃO: {bk.password_notice(v)}")
     conf = a.confirmar
     if conf is None:
         conf = input(f"Digite {bk.CONFIRM_WORD} para confirmar: ")
@@ -103,6 +104,7 @@ def cmd_restaurar(s, a):
     if r.safety_backup:
         print(f"Backup do banco anterior: {r.safety_backup.path}")
     print(f"Restaurado com sucesso ({r.check.total_rows} registros).")
+    print(bk.password_notice(r.check, restored=True))
     st = mig.inspect_state(s.database_url)
     if st.kind == "legado":
         print(mig.legacy_result_message(mig.migrate(s.database_url, s.backup_dir)))

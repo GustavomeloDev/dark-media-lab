@@ -124,3 +124,21 @@ Recarregar a página do erro reenviaria o mesmo token antigo; por isso a mensage
 
 **2026-12-21 · Aviso de sessão encerrada com texto fixo.**
 Quando havia um cookie de sessão que já não vale, o redirecionamento para `/login` leva só um código (`aviso=sessao` em GET, `aviso=sessao-acao` em alteração) e o servidor mostra um de dois textos fixos; a frase "a última ação não foi executada" só aparece no segundo caso. Qualquer outro valor é ignorado e nunca exibido. Logout voluntário apaga o cookie, então não gera aviso.
+
+**2026-12-22 · Etapa 3.5: redefinição de senha só pelo terminal, antes de reconfirmação e auditoria.**
+Sem ela, esquecer a senha deixava o administrador sem saída. `redefinir-senha` usa a conta única, não pede a senha atual (não resolveria o esquecimento) e exige digitar `REDEFINIR`. Quem tem o terminal e o arquivo do banco já poderia alterá-lo; o comando não amplia esse acesso. Descartados: apagar e recriar o usuário (muda o id e pode deixar o banco sem conta), senha temporária gerada (apareceria na tela), exigir o servidor parado (não há como garantir). Conta inativa é recusada, não reativada.
+
+**2026-12-22 · Redefinição numa única transação, condicionada ao estado lido.**
+Hash novo, fim de todas as sessões e limpeza das tentativas da conta têm um só commit; por isso `revoke_all_except`, que faz commit próprio, não foi reutilizada. O hash é calculado antes, para a trava durar pouco. A primeira instrução é um UPDATE que só vale se a conta estiver ativa e com o hash lido no início. Após erro ou Ctrl+C na gravação, a conta é relida para informar o que de fato aconteceu.
+
+**2026-12-22 · Login relê a conta com a trava de escrita.**
+O login lia o hash, rodava o scrypt e depois gravava a sessão; uma redefinição nesse intervalo deixava a senha antiga abrir sessão. Agora a primeira escrita da transação obtém a trava do SQLite e só então `password_hash` e `is_active` são relidos, como colunas: `select(User)` devolveria o objeto já carregado na sessão do SQLAlchemy. O lock do processo não bastava, porque o comando roda em outro processo.
+
+**2026-12-22 · Senha exatamente como digitada; controle recusado só ao definir.**
+O login web tirava os espaços das pontas da senha e o terminal não, então essas contas não entravam. A senha agora vem do formulário sem alteração (o nome de usuário continua sem espaços). Caracteres de controle e metades de caractere (inválidas em UTF-8) são recusados ao criar ou redefinir, com a dica de digitar em vez de colar; o login não aplica a regra, para não trancar contas existentes.
+
+**2026-12-22 · O terminal nunca repete o que foi digitado.**
+O `argparse` mostrava o argumento recusado, que podia ser a senha (`--senha ...`); a mensagem agora é fixa. Se o terminal não conseguir esconder a digitação, o comando recusa em vez de só avisar, como faria o `getpass`.
+
+**2026-12-22 · Restaurar backup restaura também a senha.**
+Manter a senha atual faria o banco deixar de ser igual ao backup. Em troca, há avisos antes de confirmar (tela e terminal), na mensagem de sucesso e, com texto fixo, na tela de login, porque quem restaura pode ser desconectado antes de ler a mensagem.
