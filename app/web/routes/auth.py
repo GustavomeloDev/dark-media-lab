@@ -31,7 +31,9 @@ def login_form(request: Request, next: str = "/", aviso: str = ""):
 @router.post("/login")
 async def login_submit(request: Request):
     data = await form_data(request)
-    username, password = data.get("username", ""), data.get("password", "")
+    # A senha vem do formulário original: form_data tira os espaços das pontas, e eles fazem parte da
+    # senha (o terminal também a guarda exatamente como digitada). Já lido: isto não relê o corpo.
+    username, password = data.get("username", ""), (await request.form()).get("password", "")
     next_url = safe_next(data.get("next", "/"))
     if not isinstance(username, str) or not isinstance(password, str):
         username, password = "", ""

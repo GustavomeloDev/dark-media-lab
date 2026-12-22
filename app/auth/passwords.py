@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import unicodedata
 from functools import lru_cache
 
 ALGORITHM = "scrypt"
@@ -118,7 +119,13 @@ def normalize_username(raw: str) -> str:
 
 
 def validate_password(password: str, username: str) -> None:
-    """Mínimo de 12 e máximo de 256 caracteres; diferente do nome de usuário."""
+    """Mínimo de 12 e máximo de 256 caracteres, sem caracteres de controle; diferente do nome de
+    usuário. Só ao DEFINIR a senha: o login não usa esta regra, para não trancar contas antigas."""
+    # Cc: controle (ex.: 0x16, que alguns terminais enviam no Ctrl+V). Cs: metade de um caractere,
+    # que nem pode ser codificada em UTF-8. Verificado antes do tamanho, para a dica ser a certa.
+    if isinstance(password, str) and any(unicodedata.category(c) in ("Cc", "Cs") for c in password):
+        raise AccountError("A senha contém um caractere de controle ou inválido. Isso costuma acontecer "
+                           "quando a colagem falha no terminal: digite a senha em vez de colar.")
     if not isinstance(password, str) or len(password) < MIN_PASSWORD:
         raise AccountError(f"A senha precisa ter pelo menos {MIN_PASSWORD} caracteres.")
     if len(password) > MAX_PASSWORD:
