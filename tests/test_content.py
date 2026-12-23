@@ -43,7 +43,7 @@ def test_pauta_key_handles_accented_letters_unlike_sqlite(client, db):
 def test_prompts_do_not_claim_that_facts_were_verified(client, db):
     p = db.get(Pauta, make_pauta(client, db))
     for text in (hooks_prompt(p), script_prompt(p, "15-30s", 2.5)):
-        assert "FATOS-CHAVE DA PAUTA:\n- Jonas" in text and "VERIFICADOS PELO EDITOR" not in text
+        assert "FATOS-CHAVE DA PAUTA:\n- [sem checagem registrada] Jonas" in text and "VERIFICADOS PELO EDITOR" not in text
 
 
 @pytest.mark.parametrize("category,priority", [("EXPLOSIVO", 1), ("ALTO_POTENCIAL", 2), ("EVERGREEN", 3)])

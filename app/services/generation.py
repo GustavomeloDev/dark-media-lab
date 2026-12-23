@@ -9,6 +9,7 @@ Três modos, todos produzindo os mesmos dados validados:
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.domain.enums import CLAIM_KINDS
+from app.domain.facts import labeled_facts
 from app.domain.hooks import STRUCTURES
 from app.domain.scripts import PRESETS, word_budget
 
@@ -123,14 +124,19 @@ SCRIPT_SCHEMA = _obj({
 
 
 # ---------- Prompts ----------
+FACTS_RULE = ("Os colchetes mostram o tipo e a situação da checagem de cada fato: servem para orientar você e não entram "
+              "na narração. Não apresente tradição, hipótese ou item não verificado (ou sem checagem registrada) como "
+              "fato comprovado.")
+
+
 def _context(pauta) -> str:
     ch = pauta.channel
-    facts = "\n".join(f"- {f}" for f in pauta.fact_lines) or "- (nenhum fato informado)"
+    facts = "\n".join(f"- [{label}] {fact}" for label, fact in labeled_facts(pauta)) or "- (nenhum fato informado)"
     sources = "\n".join(f"- [{s.kind}] {s.title} {s.url}".strip() for s in pauta.sources) or "- (nenhuma fonte cadastrada)"
     return (f"CANAL: {ch.name} — {ch.niche}\nOBJETIVO EDITORIAL: {ch.editorial_goal}\n"
             f"DIRETRIZES DO CANAL:\n{ch.guidelines}\n\n"
             f"PAUTA: {pauta.title}\nÂNGULO: {pauta.angle or '(não definido)'}\n"
-            f"FATOS-CHAVE DA PAUTA:\n{facts}\n\nFONTES:\n{sources}\n")
+            f"FATOS-CHAVE DA PAUTA:\n{facts}\n{FACTS_RULE}\n\nFONTES:\n{sources}\n")
 
 
 def hooks_prompt(pauta, n: int = 10) -> str:

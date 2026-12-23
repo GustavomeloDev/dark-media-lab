@@ -113,7 +113,8 @@ def pauta_detail(pid: int, request: Request, db: Session = Depends(get_db)):
     p = get_or_404(db, Pauta, pid)
     channels = list(db.scalars(select(Channel)))
     entries = list(db.scalars(select(CalendarEntry).where(CalendarEntry.pauta_id == pid).order_by(CalendarEntry.scheduled_at)))
-    return render(request, "pauta_detail.html", pauta=p, channels=channels, entries=entries, formats=FORMATS)
+    return render(request, "pauta_detail.html", pauta=p, channels=channels, entries=entries, formats=FORMATS,
+                  labeled_facts=facts.labeled_facts(p))
 
 
 @router.post("/pautas/{pid}")

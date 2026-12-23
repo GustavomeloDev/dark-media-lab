@@ -2,8 +2,9 @@
 import pytest
 from sqlalchemy import select, text
 
-from app.domain.facts import remove_fact
+from app.domain.facts import labeled_facts, remove_fact
 from app.models import Claim, Pauta, Script
+from app.services.generation import hooks_prompt, script_prompt
 
 from .test_web_flow import flash, make_pauta
 
@@ -100,3 +101,70 @@ def test_failure_keeps_both_the_claim_and_the_fact(app, client, db, monkeypatch)
     with app.state.db.engine.connect() as c:
         assert c.execute(text("SELECT key_facts FROM pautas")).scalar() == "Fato"
         assert c.execute(text("SELECT count(*) FROM claims")).scalar() == 1
+
+
+# ---------------------------------------------------------------- rótulos (prompts e página)
+RULE = "Não apresente tradição, hipótese ou item não verificado (ou sem checagem registrada) como fato comprovado."
+
+
+@pytest.fixture
+def labeled(client, db):
+    pid = make_pauta(client, db, key_facts="É uma hipótese\n- Consta no texto\nSem registro\nRepetida")
+    add(db, pid, ("é UMA hipótese", "hipotese", False), ("Consta no texto", "texto_biblico", True),
+        ("Repetida", "fato", True), ("repetida", "tradicao", False))
+    return db.get(Pauta, pid)
+
+
+EXPECTED = [("Hipótese histórica / interpretação; não verificada", "É uma hipótese"),
+            ("Texto bíblico; verificada", "Consta no texto"), ("sem checagem registrada", "Sem registro"),
+            ("Fato verificável + Tradição religiosa; não verificada", "Repetida")]
+
+
+def prompts(p) -> dict:
+    return {"ganchos": hooks_prompt(p), "roteiro": script_prompt(p, "15-30s", 2.5)}
+
+
+def test_labels_combine_kind_and_check_status(labeled):
+    assert labeled_facts(labeled) == EXPECTED
+    assert [f for _, f in EXPECTED] == labeled.fact_lines
+
+
+def test_hook_and_script_prompts_show_the_labels_and_the_rule(client, db, labeled):
+    before = labeled.key_facts
+    block = "FATOS-CHAVE DA PAUTA:\n" + "\n".join(f"- [{label}] {fact}" for label, fact in EXPECTED)
+    assert "- [Hipótese histórica / interpretação; não verificada] É uma hipótese" in block
+    for name, prompt in prompts(labeled).items():
+        assert block in prompt and RULE in prompt, name
+    # nas telas, o prompt mostrado é o mesmo, e nada disso é gravado
+    for page in ("hooks", "scripts/new"):
+        assert "[Hipótese histórica / interpretação; não verificada]" in client.get(f"/pautas/{labeled.id}/{page}").text
+    assert facts_of(db, labeled.id) == before and "[" not in before
+
+
+def test_manual_pauta_without_claims(client, db):
+    p = db.get(Pauta, make_pauta(client, db))
+    assert [label for label, _ in labeled_facts(p)] == ["sem checagem registrada"] * 2
+    for prompt in prompts(p).values():
+        assert prompt.count("- [sem checagem registrada] ") == 2 and RULE in prompt
+    assert client.get(f"/pautas/{p.id}").text.count(">sem checagem registrada</span>") == 2
+    empty = db.get(Pauta, make_pauta(client, db, title="Pauta sem fatos", key_facts=""))
+    assert "- (nenhum fato informado)" in hooks_prompt(empty)
+    assert "Sem fatos-chave" in client.get(f"/pautas/{empty.id}").text
+
+
+def test_labels_do_not_enter_the_template_script(client, db, labeled):
+    client.post(f"/pautas/{labeled.id}/scripts/template", data={"preset": "15-30s"})
+    narration = " ".join(sc.narration for sc in db.scalar(select(Script)).scenes)
+    assert "É uma hipótese" in narration and "não verificada" not in narration
+
+
+def test_page_shows_the_labels_and_escapes_html(client, db):
+    evil = "<script>alert('é')</script>"
+    pid = make_pauta(client, db, key_facts=f"{evil}\nOutro <b>fato</b>\nConfirmado")
+    ids = add(db, pid, (evil, "tradicao", False), ("Confirmado", "fato", True))
+    page = client.get(f"/pautas/{pid}").text
+    assert evil not in page and "Outro <b>fato</b>" not in page and "Outro &lt;b&gt;fato&lt;/b&gt;" in page
+    assert '&lt;/script&gt; <span class="badge b-warn" style="white-space:normal">Tradição religiosa; não verificada</span>' in page
+    assert 'Confirmado <span class="badge b-ok" style="white-space:normal">Fato verificável; verificada</span>' in page
+    client.post(f"/claims/{ids[0]}/delete")
+    assert "alert(" not in client.get(f"/pautas/{pid}").text

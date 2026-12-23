@@ -24,7 +24,7 @@
   <div class="card">
     <h2>Ângulo e fatos-chave</h2>
     <p>{{ p.angle or '—' }}</p>
-    {% if p.fact_lines %}<ul>{% for f in p.fact_lines %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}<div class="warnbox">Sem fatos-chave: o roteiro por template ficará só com marcadores, e a IA não terá base factual.</div>{% endif %}
+    {% if labeled_facts %}<ul>{% for label, fact in labeled_facts %}<li>{{ fact }} <span class="badge {{ 'b-ok' if label.endswith('; verificada') else 'b-warn' }}" style="white-space:normal">{{ label }}</span></li>{% endfor %}</ul>{% else %}<div class="warnbox">Sem fatos-chave: o roteiro por template ficará só com marcadores, e a IA não terá base factual.</div>{% endif %}
   </div>
   <div class="card" id="fontes">
     <h2>Fontes ({{ p.sources|length }})</h2>
