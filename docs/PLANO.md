@@ -25,6 +25,12 @@ Cada etapa termina com: testes passando, erros verificados, documentação atual
 
 A aplicação exige **login** e continua **só local** (sem HTTPS). A redefinição de senha, prevista para a 3.6 no plano original, foi antecipada para a 3.5; reconfirmação e auditoria passaram para a 3.6.
 
+### Produção mais rápida (fora da numeração)
+
+| Entrega | Escopo | Estado |
+|---|---|---|
+| Pacote JSON | Importação de pauta, fontes, afirmações com trecho, ganchos e roteiro numa só transação, com prompt e prévia; botões de cópia e preenchimento no calendário; atalhos para os ganchos de cada pauta; sem migração | ✅ Implementada — 584 testes |
+
 **Por que esta ordem:** sem métricas reais (etapa 4) não há como saber o que funciona; sem dados de concorrência (etapa 2) o score continua majoritariamente julgamento. Publicação automática fica por último porque é a de maior risco e a de menor ganho de tempo.
 
 ## B. Plano de 90 dias da operação

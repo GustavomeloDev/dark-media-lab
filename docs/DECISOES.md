@@ -142,3 +142,21 @@ O `argparse` mostrava o argumento recusado, que podia ser a senha (`--senha ...`
 
 **2026-12-22 · Restaurar backup restaura também a senha.**
 Manter a senha atual faria o banco deixar de ser igual ao backup. Em troca, há avisos antes de confirmar (tela e terminal), na mensagem de sucesso e, com texto fixo, na tela de login, porque quem restaura pode ser desconectado antes de ler a mensagem.
+
+**2026-12-23 · Pacote JSON grava tudo ou nada, conferindo de novo com a trava.**
+A gravação faz a primeira escrita (que obtém a trava do SQLite) e só então confere de novo canal, duplicata e oportunidade; checar antes de escrever deixava dois envios simultâneos criarem a mesma pauta. A releitura usa `populate_existing`, porque a sessão tem `expire_on_commit=False` e devolveria o objeto antigo. Os serviços de ganchos e roteiros ganharam versões `stage_*`, sem commit.
+
+**2026-12-23 · Pacote estrito: campo desconhecido, chave repetida e tipo fora da lista são erros.**
+Ignorar um campo esconderia erros de digitação e tentativas de marcar algo como verificado; o leitor padrão de JSON aceitaria a última de duas chaves iguais (recusado com `object_pairs_hook`). As outras importações de JSON continuam tolerantes, como antes.
+
+**2026-12-23 · Trecho literal obrigatório, guardado na nota da fonte.**
+Toda afirmação, exceto opinião, traz `excerpt` para ser localizado na fonte com Ctrl+F. Ele fica na nota da fonte, identificado como informado pela IA, o que evita uma migração. O aplicativo não abre os links nem confere os trechos: isso é humano.
+
+**2026-12-23 · Fatos-chave do pacote vêm das afirmações.**
+Um campo separado permitiria um fato-chave fora da checagem. Pelo mesmo motivo, os prompts deixaram de chamar os fatos-chave de "verificados pelo editor".
+
+**2026-12-23 · Duplicata comparada no Python.**
+Mesma regra do CSV (canal + título sem espaços nas pontas e em minúsculas). O `lower()` do SQLite só converte letras ASCII e trataria "É" e "é" como diferentes. Pauta duplicada é recusada com link para a existente; nunca é mesclada nem sobrescrita.
+
+**2026-12-23 · Calendário copia só o que está salvo.**
+Os botões não usam o título da pauta ou do roteiro no lugar de um título vazio, e avisam se a cópia falhar (a área de transferência ficaria com o texto anterior). O preenchimento a partir do roteiro só completa campos vazios e não salva.
