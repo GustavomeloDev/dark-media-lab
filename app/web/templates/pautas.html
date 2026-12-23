@@ -21,7 +21,7 @@
     <td class="small">{{ E.FORMATS[p.format] }}</td>
     <td><span class="badge">{{ E.PAUTA_STATUS[p.status] }}</span></td>
     <td class="small">{% if p.sources %}{{ p.sources|length }}{% else %}<span class="badge b-warn">0</span>{% endif %}</td>
-    <td class="small"><a href="/pautas/{{ p.id }}/hooks">{{ p.hooks|length }}</a></td>
+    <td class="small"><a class="btn sm" href="/pautas/{{ p.id }}/hooks">Ganchos ({{ p.hooks|length }})</a></td>
     <td class="small">{{ p.scripts|length }}</td></tr>
   {% endfor %}
 </table></div>
