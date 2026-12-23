@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.domain import facts
 from app.domain.enums import FORMATS
 from app.models import CalendarEntry, Channel, Claim, Pauta, Source
 from app.schemas import ClaimForm, PautaForm, SourceForm, errors_to_text
@@ -191,7 +192,17 @@ async def verify_claim(cid: int, request: Request, db: Session = Depends(get_db)
 @router.post("/claims/{cid}/delete")
 def delete_claim(cid: int, db: Session = Depends(get_db)):
     c = get_or_404(db, Claim, cid)
-    pid = c.pauta_id
+    pid, text = c.pauta_id, c.text
     db.delete(c)
+    db.flush()  # obtém a trava de escrita; só então relê a pauta e as outras afirmações
+    p = db.get(Pauta, pid, populate_existing=True)
+    remaining = list(db.scalars(select(Claim.text).where(Claim.pauta_id == pid)))
+    p.key_facts, result = facts.remove_fact(p.key_facts, text, remaining)
     db.commit()
-    return redirect(f"/pautas/{pid}#checagem", ok="Afirmação removida.")
+    msg = "Afirmação removida. " + {
+        "removido": "O fato-chave correspondente também foi removido.",
+        "mantido": "O fato-chave foi mantido, porque outra afirmação tem o mesmo texto.",
+        "ausente": "Nenhum fato-chave tinha esse texto."}[result]
+    if p.scripts:
+        msg += " Os roteiros desta pauta não foram alterados e ainda podem conter a afirmação: revise-os."
+    return redirect(f"/pautas/{pid}#checagem", ok=msg)
