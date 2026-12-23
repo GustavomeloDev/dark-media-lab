@@ -532,6 +532,31 @@ def test_backup_without_account_points_to_criar_usuario(app, settings, test_pass
     assert "criar-usuario" in parse_qs(urlsplit(r.headers["location"]).query)["ok"][0]
 
 
+def _backup_of(kind: str, app, settings, tmp_path) -> bk.BackupInfo:
+    if kind == "atual":
+        return bk.create_backup(settings.database_url, settings.backup_dir, label="atual")
+    old = tmp_path / "antigo.db"
+    if kind == "legado":
+        make_legacy(old)
+    else:  # migração pendente
+        mig._run(url(old), lambda cfg: command.upgrade(cfg, "0002"))
+    return bk.create_backup(url(old), settings.backup_dir, label="antigo")
+
+
+@pytest.mark.parametrize("kind,param,cmd", [("atual", "ok", "redefinir-senha"), ("legado", "ok", "criar-usuario"),
+                                            ("pendente", "err", "criar-usuario")])
+def test_web_restore_notice_ends_with_the_command_and_nothing_glued_to_it(app, user, settings, tmp_path,
+                                                                         kind, param, cmd):
+    b = _backup_of(kind, app, settings, tmp_path)
+    c = make_client(app, open_session(app))
+    r = c.post("/database/restore", data={"name": b.name, "confirmacao": "RESTAURAR", "entendo": "1"})
+    msg = parse_qs(urlsplit(r.headers["location"]).query)[param][0]
+    assert msg.endswith(f"rode no terminal: python -m app.auth {cmd}") or msg.endswith(
+        f"Crie uma no terminal: python -m app.auth {cmd}")
+    assert msg.count("python -m app.auth") == 1 and ".." not in msg and "  " not in msg
+    assert ("revisão 0003" in msg) == (kind == "legado") and ("app.dbtools migrar" in msg) == (kind == "pendente")
+
+
 def test_login_page_explains_how_to_reset(anon):
     page = anon.get("/login").text
     assert "python -m app.auth redefinir-senha" in page and "ainda não está disponível" not in page
