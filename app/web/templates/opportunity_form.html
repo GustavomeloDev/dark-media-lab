@@ -8,6 +8,7 @@
   {% if o and o.status == 'aberta' %}
   <div class="row">
     <form method="post" action="/opportunities/{{ o.id }}/to-pauta" class="inline">{{ csrf_input(request) }}<button class="btn primary">Transformar em pauta</button></form>
+    <a class="btn" href="/pautas/pacote?oportunidade={{ o.id }}">Importar pacote</a>
     <form method="post" action="/opportunities/{{ o.id }}/discard" class="inline">{{ csrf_input(request) }}<button class="btn danger" data-confirm="Descartar esta oportunidade?">Descartar</button></form>
   </div>{% endif %}
 </div>

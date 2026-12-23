@@ -3,7 +3,7 @@
 {% block content %}
 <div class="spread">
   <div><h1>Banco de pautas</h1><p class="sub">{{ pautas|length }} pauta(s) com os filtros atuais.</p></div>
-  <div class="row"><a class="btn" href="/pautas/export.csv">Exportar CSV</a><a class="btn primary" href="/pautas/new">Nova pauta</a></div>
+  <div class="row"><a class="btn" href="/pautas/export.csv">Exportar CSV</a><a class="btn" href="/pautas/pacote">Importar pacote</a><a class="btn primary" href="/pautas/new">Nova pauta</a></div>
 </div>
 <form class="filters" method="get">
   <div><label>Busca</label><input type="search" name="q" value="{{ f.q }}" placeholder="título, ângulo, série"></div>

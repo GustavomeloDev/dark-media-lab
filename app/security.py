@@ -26,7 +26,7 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
 MAX_IMPORT_BYTES = 2 * 1024 * 1024  # 2 MB (2 × 1024 × 1024 bytes) por arquivo/JSON importado
-IMPORT_PATHS = re.compile(r"^/pautas/import$|^/pautas/\d+/(hooks|scripts)/import$")
+IMPORT_PATHS = re.compile(r"^/pautas/(import|pacote)$|^/pautas/\d+/(hooks|scripts)/import$")
 FORM_OVERHEAD = 64 * 1024  # campos extras e delimitadores do formulário
 # Campo de formulário urlencoded: cada byte do JSON pode virar %XX (3 bytes). O padrão do
 # Starlette (1 MB por campo) recusaria JSON válido abaixo de 2 MB; o limite exato é checado na rota.

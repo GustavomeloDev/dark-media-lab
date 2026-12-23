@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Importar pacote{% endblock %}
+{% macro choices() %}<input type="hidden" name="canal" value="{{ channel.slug }}"><input type="hidden" name="duracao" value="{{ preset }}">
+    <input type="hidden" name="tema" value="{{ theme }}"><input type="hidden" name="oportunidade" value="{{ oid }}">{% endmacro %}
+{% block content %}
+<h1>Importar pacote</h1>
+<p class="sub">Um JSON cria pauta, fontes, afirmações, ganchos e roteiro de uma vez. A checagem das afirmações e as aprovações continuam com você.</p>
+{% if error %}<div class="badbox" id="erros"><b>Nada foi gravado.</b><ul>{% for m in error.problems %}<li>{{ m }}</li>{% endfor %}</ul>
+  {% for url, label in error.links %}<a href="{{ url }}">{{ label }}</a> {% endfor %}</div>{% endif %}
+{% if not channel %}<div class="empty">Nenhum canal ativo. <a href="/channels">Ativar um canal</a></div>{% else %}
+
+{% if preview %}{% set p = preview.p %}
+<div class="card" id="previa" style="margin-bottom:16px">
+  <div class="spread"><div><h2>Prévia: ainda não foi gravado</h2>
+    <p class="sub"><span class="dot" style="background:{{ preview.channel.color }}"></span>{{ preview.channel.name }} · {{ E.FORMATS[p.pauta.format] }}{% if preview.opp %} · oportunidade #{{ preview.opp.id }}: {{ preview.opp.subject }}{% endif %}</p></div>
+    <form method="post" action="/pautas/pacote">{{ csrf_input(request) }}{{ choices() }}<textarea name="payload" readonly hidden>{{ payload }}</textarea>
+      <button class="btn primary" name="acao" value="gravar">Gravar pacote</button></form></div>
+  {% if preview.warnings %}<div class="warnbox small"><b>Avisos (não impedem a gravação):</b><ul>{% for w in preview.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+  <h3>Pauta</h3>
+  <p><b>{{ p.pauta.title }}</b>{% if p.pauta.series %} · série: {{ p.pauta.series }}{% endif %}<br><span class="muted">{{ p.pauta.angle or 'Sem ângulo' }}</span>{% if p.pauta.notes %}<br><span class="muted small">{{ p.pauta.notes }}</span>{% endif %}</p>
+
+  <h3>Afirmações e trechos ({{ p.claims|length }}) — entram como não verificadas</h3>
+  <p class="muted small">Os trechos foram informados pela IA. Abra o link e procure cada um com Ctrl+F.{% if p.key_facts %} As que não são opinião viram os {{ p.key_facts|length }} fatos-chave da pauta.{% endif %}</p>
+  <table><tr><th>Afirmação</th><th>Tipo</th><th>Fonte</th><th>Trecho informado pela IA, conferir</th></tr>
+  {% for c in p.claims %}{% set s = preview.sources.get(c.source) %}
+    <tr><td>{{ c.text }}</td><td class="small">{{ E.CLAIM_KINDS[c.kind] }}</td>
+      <td class="small">{% if s %}{{ s.title }}<br>{% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.url[:80] }}</a>{% else %}<span class="badge b-warn">sem link</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="small">{% if c.excerpt %}“{{ c.excerpt }}”{% else %}—{% endif %}</td></tr>{% endfor %}</table>
+
+  <h3 style="margin-top:16px">Fontes ({{ p.sources|length }})</h3>
+  <ul class="list-plain">{% for s in p.sources %}<li><span class="badge">{{ E.SOURCE_KINDS[s.kind].split(' (')[0] }}</span> {{ s.title }}{% if s.url %} · <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.url[:80] }}</a>{% endif %}{% if s.note %}<div class="muted small">{{ s.note }}</div>{% endif %}</li>{% endfor %}</ul>
+
+  <h3 style="margin-top:16px">Ganchos ({{ p.hooks|length + preview.extra_hooks|length }})</h3>
+  <ul class="list-plain">{% for h in p.hooks %}<li>{{ h.text }} <span class="badge">{{ structures[h.structure].label if h.structure in structures else 'Manual' }}</span>{% if h.selected %} <span class="badge b-acc">escolhido para o roteiro</span>{% endif %}</li>{% endfor %}
+  {% for h in preview.extra_hooks %}<li>{{ h }} <span class="badge">da oportunidade</span></li>{% endfor %}</ul>
+
+  <h3 style="margin-top:16px">Roteiro — entra como rascunho</h3>
+  <p><b>{{ p.script.title }}</b> · {{ presets[p.script.preset].label }} · narração estimada em {{ '%.0f'|format(preview.seconds) }}s</p>
+  <table><tr><th>Cena</th><th>Narração</th><th>Texto na tela</th><th>Tempo</th></tr>
+  {% for s, sec in preview.scenes %}<tr><td class="small">{{ loop.index }}. {{ s.beat }}</td><td>{{ s.narration }}</td><td class="small">{{ s.on_screen_text or '—' }}</td><td class="small">~{{ '%.0f'|format(sec) }}s</td></tr>{% endfor %}</table>
+  <p class="small"><b>Descrição:</b> {{ p.script.description or '—' }}<br><b>Hashtags:</b> {{ p.script.hashtags|join(' ') or '—' }}<br><b>Comentário fixado:</b> {{ p.script.pinned_comment or '—' }}</p>
+</div>
+{% endif %}
+
+<div class="grid g2">
+  <div class="card">
+    <h2>1. Prompt</h2>
+    <form method="get" action="/pautas/pacote">
+      {% if opp %}<input type="hidden" name="oportunidade" value="{{ opp.id }}">
+        <p class="small">Oportunidade: <a href="/opportunities/{{ opp.id }}">{{ opp.subject }}</a> · canal {{ channel.name }}</p>{% endif %}
+      <div class="grid g2">
+        {% if not opp %}<div><label>Canal</label><select name="canal">{% for c in channels %}<option value="{{ c.slug }}" {{ 'selected' if c.slug == channel.slug }}>{{ c.name }}</option>{% endfor %}</select></div>{% endif %}
+        <div><label>Duração</label><select name="duracao">{% for k, pr in presets.items() %}<option value="{{ k }}" {{ 'selected' if k == preset }}>{{ pr.label }}</option>{% endfor %}</select></div>
+      </div>
+      <label>Tema{% if opp %} (opcional: sem ele, usa o assunto da oportunidade){% endif %}</label><input type="text" name="tema" maxlength="{{ max_theme }}" value="{{ theme }}" placeholder="Ex.: a fuga de Jonas para Társis">
+      <button class="btn" style="margin:10px 0">Atualizar prompt</button>
+    </form>
+    <div class="copybox"><textarea id="package-prompt" readonly>{{ prompt }}</textarea></div>
+    <button type="button" class="btn sm" data-copy="#package-prompt">Copiar prompt</button>
+    <p class="muted small">Use um assistente que consiga abrir links. Se ele disser que não abriu alguma fonte, não aproveite o pacote.</p>
+  </div>
+  <form class="card" method="post" action="/pautas/pacote">{{ csrf_input(request) }}{{ choices() }}
+    <h2>2. Colar o JSON</h2>
+    <p class="muted small">Canal: <b>{{ channel.name }}</b>. O “channel” do JSON precisa ser <span class="mono">{{ channel.slug }}</span>. Limite de 2 MB.</p>
+    <textarea name="payload" required style="min-height:320px" placeholder='{"version": 1, "channel": "{{ channel.slug }}", ...}'>{{ payload }}</textarea>
+    <button class="btn primary" style="margin-top:8px" name="acao" value="previa">Pré-visualizar</button>
+    <p class="muted small">A prévia não grava nada. O botão “Gravar pacote” aparece nela.</p>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
