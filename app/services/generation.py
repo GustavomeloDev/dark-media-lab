@@ -130,7 +130,7 @@ def _context(pauta) -> str:
     return (f"CANAL: {ch.name} — {ch.niche}\nOBJETIVO EDITORIAL: {ch.editorial_goal}\n"
             f"DIRETRIZES DO CANAL:\n{ch.guidelines}\n\n"
             f"PAUTA: {pauta.title}\nÂNGULO: {pauta.angle or '(não definido)'}\n"
-            f"FATOS-CHAVE VERIFICADOS PELO EDITOR:\n{facts}\n\nFONTES:\n{sources}\n")
+            f"FATOS-CHAVE DA PAUTA:\n{facts}\n\nFONTES:\n{sources}\n")
 
 
 def hooks_prompt(pauta, n: int = 10) -> str:

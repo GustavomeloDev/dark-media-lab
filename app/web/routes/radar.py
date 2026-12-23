@@ -7,6 +7,7 @@ from app.domain import scoring
 from app.domain.hooks import lint_hook
 from app.models import Channel, Evidence, Hook, Opportunity, Pauta, RunLog, TrendSignal
 from app.schemas import EvidenceForm, OpportunityForm, errors_to_text, form_bools
+from app.services.content import fields_from_opportunity
 from app.services.radar import run_collection_background, running_collection
 from app.web.deps import form_data, get_db, get_or_404, get_settings, redirect, render
 
@@ -183,10 +184,8 @@ def discard_opportunity(oid: int, db: Session = Depends(get_db)):
 @router.post("/opportunities/{oid}/to-pauta")
 def to_pauta(oid: int, db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, oid)
-    pauta = Pauta(channel_id=opp.channel_id, opportunity_id=opp.id, title=opp.suggested_title or opp.subject,
-                  angle=opp.angle, format=opp.format, status="pesquisa",
-                  priority=1 if opp.category == "EXPLOSIVO" else 2 if opp.category == "ALTO_POTENCIAL" else 3,
-                  notes=f"Origem: oportunidade #{opp.id} ({opp.category}, score {opp.score_total}).")
+    pauta = Pauta(channel_id=opp.channel_id, title=opp.suggested_title or opp.subject, angle=opp.angle,
+                  format=opp.format, status="pesquisa", **fields_from_opportunity(opp))
     db.add(pauta)
     for h in opp.hooks:
         pauta.hooks.append(Hook(text=h, origin="radar", lint_flags=lint_hook(h)))

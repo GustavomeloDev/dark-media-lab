@@ -11,6 +11,7 @@ from app.domain.enums import FORMATS
 from app.models import CalendarEntry, Channel, Claim, Pauta, Source
 from app.schemas import ClaimForm, PautaForm, SourceForm, errors_to_text
 from app.security import MAX_IMPORT_BYTES
+from app.services.content import pauta_key
 from app.web.deps import form_data, get_db, get_or_404, redirect, render
 
 router = APIRouter()
@@ -77,7 +78,7 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)):
     if missing:
         return redirect("/pautas", err=f"CSV sem as colunas obrigatórias: {', '.join(sorted(missing))}.")
     channels = {c.slug: c for c in db.scalars(select(Channel))}
-    existing = {(p.channel_id, p.title.strip().lower()) for p in db.scalars(select(Pauta))}
+    existing = {pauta_key(p.channel_id, p.title) for p in db.scalars(select(Pauta))}
     created, skipped, errors = 0, 0, []
     for i, row in enumerate(reader, start=2):
         ch = channels.get((row.get("canal_slug") or "").strip())
@@ -94,7 +95,7 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)):
         except (ValidationError, ValueError) as e:
             errors.append(f"linha {i}: {errors_to_text(e) if isinstance(e, ValidationError) else e}")
             continue
-        key = (ch.id, form.title.lower())
+        key = pauta_key(ch.id, form.title)
         if key in existing:
             skipped += 1
             continue
