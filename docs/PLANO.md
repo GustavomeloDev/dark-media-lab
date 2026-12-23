@@ -29,7 +29,7 @@ A aplicação exige **login** e continua **só local** (sem HTTPS). A redefiniç
 
 | Entrega | Escopo | Estado |
 |---|---|---|
-| Pacote JSON | Importação de pauta, fontes, afirmações com trecho, ganchos e roteiro numa só transação, com prompt e prévia; botões de cópia e preenchimento no calendário; atalhos para os ganchos de cada pauta; sem migração | ✅ Implementada — 584 testes |
+| Pacote JSON | Importação de pauta, fontes, afirmações com trecho, ganchos e roteiro numa só transação, com prompt e prévia; botões de cópia e preenchimento no calendário; atalhos para os ganchos de cada pauta; fatos-chave com tipo e situação da checagem; sem migração | ✅ Implementada — 608 testes |
 
 **Por que esta ordem:** sem métricas reais (etapa 4) não há como saber o que funciona; sem dados de concorrência (etapa 2) o score continua majoritariamente julgamento. Publicação automática fica por último porque é a de maior risco e a de menor ganho de tempo.
 

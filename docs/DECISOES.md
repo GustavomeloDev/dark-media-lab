@@ -160,3 +160,9 @@ Mesma regra do CSV (canal + título sem espaços nas pontas e em minúsculas). O
 
 **2026-12-23 · Calendário copia só o que está salvo.**
 Os botões não usam o título da pauta ou do roteiro no lugar de um título vazio, e avisam se a cópia falhar (a área de transferência ficaria com o texto anterior). O preenchimento a partir do roteiro só completa campos vazios e não salva.
+
+**2026-12-23 · Fato-chave e afirmação ligados pelo texto.**
+Os fatos-chave continuam sendo linhas de texto, sem chave estrangeira (evita migração). A correspondência usa o texto sem espaços nas pontas e em minúsculas, ignorando o marcador de lista que o aplicativo já descarta ao ler os fatos. Excluir uma afirmação remove a linha igual na mesma transação, relida com a trava de escrita, e não toca nos roteiros: a mensagem avisa para revisá-los.
+
+**2026-12-23 · Prompts mostram tipo e situação de cada fato.**
+Sem isso, tradição, hipótese e itens pendentes chegavam à IA como fatos comuns. O rótulo é calculado na hora e não é gravado em `key_facts`; o esqueleto de roteiro continua usando só o texto do fato.

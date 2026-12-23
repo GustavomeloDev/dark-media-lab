@@ -231,7 +231,8 @@ O modelo está em `docs/exemplo_pacote.json` (os trechos e o link dele são só 
 
 - Qualquer erro recusa o pacote inteiro e nada é gravado. Campo desconhecido, chave repetida e pauta com o mesmo título no canal também são recusados.
 - Cada afirmação, exceto `opiniao`, precisa de `source` e de `excerpt`, o trecho literal da fonte. O trecho vai para a nota da fonte como "Trecho informado pela IA, conferir".
-- Os fatos-chave são montados a partir das afirmações que não são opinião.
+- Os fatos-chave são montados a partir das afirmações que não são opinião. Ao excluir uma afirmação, o fato-chave igual sai junto (fica se outra afirmação tiver o mesmo texto); os roteiros não são alterados.
+- A página da pauta e os prompts de ganchos e roteiros mostram o tipo e a situação de cada fato-chave, ou "sem checagem registrada" quando não há afirmação com o mesmo texto.
 - Afirmações entram sempre como não verificadas e o roteiro como rascunho.
 - Limites: 2 MB, 30 fontes, 60 afirmações, 30 ganchos e 60 cenas.
 
@@ -245,7 +246,7 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 .venv/bin/python -m pytest -q
 ```
 
-584 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+608 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 
