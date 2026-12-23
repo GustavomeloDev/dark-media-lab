@@ -141,19 +141,27 @@ def hooks_prompt(pauta, n: int = 10) -> str:
             'Responda em JSON: {"hooks": [{"text": "...", "structure": "<chave>"}]}')
 
 
-def script_prompt(pauta, preset_key: str, wps: float, hook_text: str = "") -> str:
+SCENE_INSTRUCTIONS = (
+    "Para cada cena entregue: narration (texto falado), on_screen_text (curto, legível), retention_reason "
+    "(por que a pessoa continua assistindo neste ponto), visual_description, image_prompt e video_prompt "
+    "(EM INGLÊS, detalhados: assunto, ambiente, iluminação, composição, estilo cinematográfico realista, "
+    "vertical 9:16, consistência de personagens), camera (movimento), sfx, transition, target_seconds.\n")
+
+
+def beats_text(preset_key: str, wps: float) -> str:
     preset = PRESETS[preset_key]
-    beats = "\n".join(
+    return "\n".join(
         f"- {b}: ~{round(preset.target_s * f, 1)}s (~{word_budget(preset.target_s * f, wps)} palavras)"
         for b, f in preset.beats)
+
+
+def script_prompt(pauta, preset_key: str, wps: float, hook_text: str = "") -> str:
+    preset = PRESETS[preset_key]
     hook_line = f"\nGANCHO ESCOLHIDO (use na primeira cena): {hook_text}\n" if hook_text else ""
     return (_context(pauta) + hook_line +
             f"\nTAREFA: escreva um roteiro de {preset.label} (formato vertical 9:16), narração a ~{wps} palavras/s.\n"
-            f"BATIDAS E TEMPOS (uma cena por batida, nesta ordem):\n{beats}\n\n"
-            "Para cada cena entregue: narration (texto falado), on_screen_text (curto, legível), retention_reason "
-            "(por que a pessoa continua assistindo neste ponto), visual_description, image_prompt e video_prompt "
-            "(EM INGLÊS, detalhados: assunto, ambiente, iluminação, composição, estilo cinematográfico realista, "
-            "vertical 9:16, consistência de personagens), camera (movimento), sfx, transition, target_seconds.\n"
+            f"BATIDAS E TEMPOS (uma cena por batida, nesta ordem):\n{beats_text(preset_key, wps)}\n\n"
+            + SCENE_INSTRUCTIONS +
             "Entregue também: title, alt_titles (5), hooks (10 aberturas alternativas), cta contextual, description, "
             "hashtags (3 a 6, específicas do assunto), pinned_comment (com pergunta que estimule comentários), "
             "music (estilo de trilha, sem citar faixas protegidas), editing_notes (direção de edição).\n"
