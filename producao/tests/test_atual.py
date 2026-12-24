@@ -127,7 +127,7 @@ ESTRANHOS = [b"pedido-3 (1).json", "it's $HOME `id` \"ação\" & ; * ✓.json".e
 
 
 def argumentos(comando: str) -> list[bytes]:
-    r = subprocess.run(["bash", "-c", f'python() {{ printf "%s\\0" "$@"; }}\n{comando}'], capture_output=True, cwd=apoio.RAIZ)
+    r = subprocess.run(["bash", "-c", f'python() {{ printf "%s\\0" "$@"; }}\n{comando}'.encode()], capture_output=True, cwd=apoio.RAIZ)
     assert r.returncode == 0 and not r.stderr
     return r.stdout.split(b"\0")[:-1]
 
@@ -157,7 +157,7 @@ def colar(pasta, nome) -> tuple[int, str]:
     bin_.mkdir(exist_ok=True)
     (bin_ / "python").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
     (bin_ / "python").chmod(0o755)
-    r = subprocess.run(["bash", "-c", comando], cwd=apoio.RAIZ, env=apoio._ambiente(None, bin_), capture_output=True)
+    r = subprocess.run(["bash", "-c", comando.encode()], cwd=apoio.RAIZ, env=apoio._ambiente(None, bin_), capture_output=True)
     return r.returncode, (r.stdout + r.stderr).decode("utf-8")
 
 
