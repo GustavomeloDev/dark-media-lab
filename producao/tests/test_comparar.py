@@ -1,7 +1,7 @@
 """As regras da conferência, com o que os ouvintes disseram anotado à mão (sem modelos)."""
 import pytest
 
-from producao.comparar import decidir, desempatar, palavras, trocas
+from producao.comparar import decidir, ouvir_sozinha, palavras, trocas
 
 FRASE = "e o sal segue viagem"
 
@@ -54,13 +54,25 @@ def test_false_alarm_is_settled_by_the_word_alone():
         assert not r["aprovada"] and "“sol” no lugar de “sal”" in r["motivo"]
 
 
+def test_swap_heard_only_in_the_word_alone_rejects():
+    """O Whisper escreve a palavra que faz sentido e o som da frase fica em dúvida: decide a palavra sozinha."""
+    def quase(margem, recortes, palavra="sal", troca="sol"):
+        return decidir(FRASE, ouvido(duvidas=[("letra", 2, palavra, troca, margem, recortes)]))["aprovada"]
+    assert not quase(1.03, [-12.5, -9.9]) and not quase(9.1, [-9.2, -8.8])
+    assert quase(1.03, [-12.5, -4.9]) and quase(1.03, [3.3, 2.5]) and quase(1.03, None) and quase(10.0, [-12.0, -12.0])
+    assert quase(5.0, [-8.4, -12.0], "sem", "sim")  # em português, “sem” soa quase “sim”
+    assert not decidir(FRASE, ouvido(duvidas=[("letra", 1, "sem", "sim", -3.0, [-8.4, -12.0])]))["aprovada"]
+    r = decidir(FRASE, ouvido(duvidas=[("letra", 2, "sal", "sol", 9.1, [-9.2, -8.8])]))
+    assert r["nota"] < 5 and "“sol” no lugar de “sal”" in r["motivo"]
+
+
 def test_real_swap_is_never_open_to_the_tie_break():
     r = decidir(FRASE, ouvido("e o sol segue viagem", [("letra", 2, "sal", "sol", -3.0, [15.0, 15.0])]))
     assert not r["aprovada"] and "Whisper ouviu" in r["motivo"]  # o Whisper discorda: o recorte não salva
     certeza = ("letra", 2, "sal", "sol", -16.1, [15.0, 15.0])
     assert not decidir(FRASE, ouvido(duvidas=[certeza]))["aprovada"]
-    assert not desempatar(ouvido(duvidas=[certeza])["duvidas"][0])
-    assert not desempatar({"tipo": "falta", "margem": -3.0})
+    assert not ouvir_sozinha(ouvido(duvidas=[certeza])["duvidas"][0])
+    assert not ouvir_sozinha({"tipo": "falta", "margem": -3.0})
 
 
 @pytest.mark.parametrize("duvida, trecho", [

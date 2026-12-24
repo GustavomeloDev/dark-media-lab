@@ -69,10 +69,12 @@ def trocas(dito: list[str]) -> list[tuple[str, int, str, list[str]]]:
 
 
 # ---- decisão
-VERSAO = 1
+VERSAO = 1  # aumente ao mudar qualquer regra daqui, de leitura.py ou de ouvintes.py: a conferência é refeita
 # Limites escolhidos só com o conjunto de ajuste e depois medidos em outro: docs/CONFERENCIA.md.
 DESEMPATE_ATE = 14.0  # se o som preferir a troca por mais do que isto, não há dúvida a desempatar
 RECORTE_MINIMO = 5.0  # com a palavra ouvida sozinha, o roteiro tem que ganhar com folga
+QUASE = 10.0  # o som da frase preferiu o roteiro só por isto ou menos: a palavra sozinha também é ouvida...
+RECORTE_CONTRA = -5.0  # ...e reprova se preferir a troca com folga. Sem isto, 4 de 50 trocas dependiam só do Whisper
 FOLGAS = (0.04, 0.1)  # segundos em volta da palavra recortada; as duas medidas têm que concordar
 LIMITE = {"letra": 0.0, "numero": 0.0, "repetida": 0.0, "falta": -3.0, "cortada": -4.0}
 LIMITE_CRASE = -20.0  # “renova a água”, “vinte e um”: na fala normal, a vogal igual à vizinha some
@@ -83,9 +85,10 @@ _NOME = {"letra": "parece “{troca}” no lugar de “{palavra}”", "numero": 
          "cortada": "“{palavra}” parece cortada no fim"}
 
 
-def desempatar(duvida: dict) -> bool:
-    """Vale a pena ouvir a palavra sozinha? Só com o Whisper a favor do roteiro e o som pouco contra."""
-    return duvida["tipo"] in ("letra", "numero") and -DESEMPATE_ATE <= duvida["margem"] < LIMITE[duvida["tipo"]]
+def ouvir_sozinha(duvida: dict) -> bool:
+    """O som da frase não decide esta troca: vale ouvir só a palavra. Em “sem”, a vogal nasal sozinha soa como “sim”."""
+    return (duvida["tipo"] in ("letra", "numero") and -DESEMPATE_ATE <= duvida["margem"] < QUASE
+            and (duvida["margem"] < 0 or (duvida["palavra"], duvida["troca"]) != ("sem", "sim")))
 
 
 def _limite(d: dict, dito: list[str]) -> float:
@@ -106,10 +109,15 @@ def decidir(texto: str, ouvido: dict) -> dict:
         nota -= 20
     vistas, dito = set(), limpar(texto).split()
     for d in ouvido["duvidas"]:
-        if d["margem"] >= _limite(d, dito) or d["posicao"] in vistas:
-            continue
-        if desempatar(d) and d.get("recortes") and min(d["recortes"]) >= RECORTE_MINIMO:
+        sozinha = d.get("recortes") if ouvir_sozinha(d) else None
+        if d["margem"] >= _limite(d, dito):
+            if not sozinha or max(sozinha) > RECORTE_CONTRA:
+                continue
+            nota -= 5
+        elif sozinha and min(sozinha) >= RECORTE_MINIMO:
             continue  # alarme falso: no meio da frase havia dúvida, mas a palavra sozinha é a do roteiro
+        if d["posicao"] in vistas:
+            continue
         vistas.add(d["posicao"])
         motivos.append("o som " + _NOME[d["tipo"]].format(**d))
     if ouvido["sobra_s"] > SOBRA_MAX_S:

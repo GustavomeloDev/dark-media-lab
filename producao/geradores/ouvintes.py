@@ -102,9 +102,9 @@ class Ouvintes:
         notas = self._notas(chances, [dito, *(t[3] for t in lista)])
         piores = sorted(((float(notas[0] - n), *t[:3]) for n, t in zip(notas[1:], lista, strict=True)), key=lambda x: x[0])
         duvidas = []
-        for margem, tipo, i, troca in piores[:12] + [p for p in piores[12:60] if p[0] < 0]:
+        for margem, tipo, i, troca in piores[:12] + [p for p in piores[12:60] if p[0] < comparar.QUASE]:
             d = {"tipo": tipo, "posicao": i, "palavra": dito[i], "troca": troca, "margem": round(margem, 2)}
-            if comparar.desempatar(d):
+            if comparar.ouvir_sozinha(d):
                 d["recortes"] = [round(self._sozinha(onda, tempos[i], dito[i], troca, f), 2) for f in comparar.FOLGAS]
             duvidas.append(d)
         return {"ouvido": self._transcrever(onda), "duvidas": duvidas, "tempos": tempos,
