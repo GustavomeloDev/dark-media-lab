@@ -242,6 +242,8 @@ Na tela do roteiro, o bloco **Produção do vídeo** mostra o botão **Baixar pe
 
 O mesmo bloco avisa quando o texto na tela ou o prompt de imagem passa dos limites (título de 30 caracteres, detalhe de 60, prompt de 45 palavras). Os avisos também aparecem na prévia do pacote. Eles nunca impedem aprovar nem baixar, e nada é cortado: roteiros antigos continuam funcionando.
 
+Os pedidos são lidos pela fila de produção, na pasta `producao/`. Ela é um projeto à parte, para a sessão na nuvem: o aplicativo funciona sem ela e sem ffmpeg. Veja `producao/README.md`.
+
 ### Publicar com o calendário
 
 Na tela do item, **Preencher com dados do roteiro** completa só título e legenda vazios e não salva: revise e clique em **Salvar**. O bloco **Pronto para publicar** copia o título, a descrição com hashtags e o comentário fixado, sempre com os textos salvos.

@@ -57,6 +57,10 @@ Passar deles gera aviso na prévia do pacote e na tela do roteiro, nunca recusa 
 
 Os avisos sobre o conteúdo do prompt procuram expressões comuns: podem deixar passar um caso ou avisar à toa.
 
+## O que a ferramenta recusa
+
+Além de campo ausente, extra, repetido ou de outro tipo, versão desconhecida e integridade divergente: arquivo com mais de 256 KB, atalho no lugar do arquivo, pedido sem cenas, título vazio e narração sem nenhuma letra ou número.
+
 ## Mudanças de versão
 
 Qualquer campo novo, retirado ou com outro significado aumenta `versao`. Quem lê deve recusar versão que não conhece.
