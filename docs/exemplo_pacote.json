@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "channel": "biblia-fe-misterios",
+  "pauta": {
+    "title": "O detalhe que quase todo mundo erra sobre Jonas",
+    "angle": "O texto fala em grande peixe, não em baleia",
+    "format": "short_narrado",
+    "series": "",
+    "priority": 3,
+    "notes": ""
+  },
+  "sources": [
+    {
+      "id": "f1",
+      "title": "Jonas 1:3 (informe a tradução)",
+      "url": "https://example.com/troque-pelo-link-que-voce-abriu",
+      "kind": "escritura",
+      "note": ""
+    },
+    {
+      "id": "f2",
+      "title": "Jonas 1:17 (informe a tradução)",
+      "url": "",
+      "kind": "escritura",
+      "note": "Em algumas traduções é o versículo 2:1"
+    }
+  ],
+  "claims": [
+    {
+      "text": "Jonas embarcou em Jope rumo a Társis",
+      "kind": "texto_biblico",
+      "source": "f1",
+      "excerpt": "EXEMPLO: cole aqui o trecho literal de Jonas 1:3"
+    },
+    {
+      "text": "O texto fala em um grande peixe",
+      "kind": "texto_biblico",
+      "source": "f2",
+      "excerpt": "EXEMPLO: cole aqui o trecho literal de Jonas 1:17"
+    },
+    {
+      "text": "A versão original é mais interessante que a popular",
+      "kind": "opiniao"
+    }
+  ],
+  "hooks": [
+    {"text": "A Bíblia não diz que foi uma baleia.", "structure": "quebra_expectativa", "selected": true},
+    {"text": "Que animal engoliu Jonas, segundo o texto?", "structure": "pergunta", "selected": false}
+  ],
+  "script": {
+    "preset": "15-30s",
+    "title": "Jonas e a baleia? Não é bem isso",
+    "alt_titles": ["O que o texto diz sobre Jonas"],
+    "scenes": [
+      {
+        "beat": "Hook inicial",
+        "narration": "A Bíblia não diz que foi uma baleia. E quase todo mundo repete isso sem perceber.",
+        "on_screen_text": "Não era baleia?",
+        "retention_reason": "Contraria o que todos lembram",
+        "visual_description": "Mar escuro à noite, um barco pequeno",
+        "image_prompt": "Small ancient boat on a dark stormy sea at night, cinematic, realistic, vertical 9:16",
+        "video_prompt": "Slow push-in on a small ancient boat rocking in a storm, cinematic, vertical 9:16",
+        "camera": "Aproximação lenta",
+        "sfx": "Trovão distante",
+        "transition": "Corte seco",
+        "target_seconds": 5
+      },
+      {
+        "beat": "Desenvolvimento imediato",
+        "narration": "Jonas embarcou em Jope rumo a Társis. Depois vem a parte que todo mundo lembra.",
+        "on_screen_text": "Jope → Társis",
+        "retention_reason": "Mostra que a história começa com uma fuga",
+        "target_seconds": 7
+      },
+      {
+        "beat": "Revelação",
+        "narration": "Só que o texto fala em um grande peixe.",
+        "on_screen_text": "Um grande peixe",
+        "retention_reason": "Entrega a resposta prometida no gancho",
+        "target_seconds": 7
+      },
+      {
+        "beat": "Encerramento + CTA",
+        "narration": "Você já sabia disso? Conta nos comentários.",
+        "on_screen_text": "Você sabia?",
+        "retention_reason": "Convida a participar",
+        "target_seconds": 3
+      }
+    ],
+    "cta": "Você já sabia disso? Conta nos comentários.",
+    "description": "O que o livro de Jonas realmente diz sobre o animal que o engoliu.",
+    "hashtags": ["#Jonas", "#Bíblia", "#Curiosidades"],
+    "pinned_comment": "Qual outra história da Bíblia quase todo mundo conta diferente do texto?",
+    "music": "Suspense leve, sem percussão marcada",
+    "editing_notes": "Cortes rápidos nos primeiros 3 segundos"
+  }
+}

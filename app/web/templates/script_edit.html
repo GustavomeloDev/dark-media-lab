@@ -7,7 +7,7 @@
   <p class="sub"><a href="/pautas/{{ s.pauta.id }}">{{ s.pauta.title }}</a> · {{ s.pauta.channel.name }} · {{ preset.label }} · origem: {{ s.origin }} ·
     <span class="badge {{ 'b-ok' if s.status=='aprovado' else 'b-warn' if s.status=='revisao' else '' }}">{{ E.SCRIPT_STATUS[s.status] }}</span>
     {% if s.approved_at %}<span class="muted small">por {{ s.approved_by }} em {{ s.approved_at|dt }} UTC</span>{% endif %}</p></div>
-  <div class="row"><a class="btn" href="/scripts/{{ s.id }}/export.md">Exportar .md</a><a class="btn" href="/scripts/{{ s.id }}/export.srt">Legendas .srt</a></div>
+  <div class="row"><a class="btn" href="/pautas/{{ s.pauta.id }}/hooks">Ganchos da pauta ({{ s.pauta.hooks|length }})</a><a class="btn" href="/scripts/{{ s.id }}/export.md">Exportar .md</a><a class="btn" href="/scripts/{{ s.id }}/export.srt">Legendas .srt</a></div>
 </div>
 
 <div class="grid g3 top">

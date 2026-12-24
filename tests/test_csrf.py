@@ -128,7 +128,7 @@ def build_data(client, db):
 
 def pages(ids, backup_name):
     return ["/", "/radar", "/opportunities", "/opportunities/new", f"/opportunities/{ids['oid']}", "/pautas",
-            "/pautas/new", f"/pautas/{ids['pid']}", f"/pautas/{ids['pid']}/hooks", "/hooks", "/scripts",
+            "/pautas/new", "/pautas/pacote", f"/pautas/{ids['pid']}", f"/pautas/{ids['pid']}/hooks", "/hooks", "/scripts",
             f"/pautas/{ids['pid']}/scripts/new", f"/scripts/{ids['sid']}", "/calendar?month=2027-01",
             f"/calendar/{ids['eid']}", "/channels", "/channels/new", f"/channels/{ids['cid']}", "/settings",
             "/database", f"/database/restore?name={backup_name}", "/nao-existe"]

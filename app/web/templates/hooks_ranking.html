@@ -13,4 +13,9 @@
     {% if hooks %}<table>{% for h in hooks %}<tr><td>{{ h.text }}<div class="muted small"><a href="/pautas/{{ h.pauta_id }}/hooks">{{ h.pauta.title }}</a></div></td><td class="score">{{ h.rating_total }}</td></tr>{% endfor %}</table>
     {% else %}<div class="empty">—</div>{% endif %}</div>
 </div>
+<div class="card" id="por-pauta" style="margin-top:16px"><h2>Ganchos por pauta</h2>
+  <p class="muted small">Abra a pauta para criar, avaliar ou escolher ganchos.{% if more_pautas %} Aqui aparecem as {{ pautas|length }} mais recentes; as outras estão no <a href="/pautas">Banco de pautas</a>.{% endif %}</p>
+  {% if pautas %}<table><tr><th>Pauta</th><th>Canal</th><th></th></tr>
+  {% for p in pautas %}<tr><td>{{ p.title }}</td><td class="small">{{ p.channel.name }}</td><td><a class="btn sm" href="/pautas/{{ p.id }}/hooks">Ganchos ({{ p.hooks|length }})</a></td></tr>{% endfor %}</table>
+  {% else %}<div class="empty">Nenhuma pauta ainda. <a href="/pautas/new">Criar pauta</a></div>{% endif %}</div>
 {% endblock %}

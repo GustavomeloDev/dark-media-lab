@@ -95,7 +95,8 @@ async def restore_do(request: Request, settings=Depends(get_settings)):
     msg = f"Banco restaurado de {p.name} ({r.check.total_rows} registros)."
     if r.safety_backup:
         msg += f" O banco anterior foi salvo em {r.safety_backup.name}."
-    msg += f" {bk.password_notice(r.check, restored=True)}."
+    # Este aviso termina com um comando para copiar: fica sempre por último e sem ponto depois.
+    notice = f" {bk.password_notice(r.check, restored=True)}"
     state = mig.inspect_state(settings.database_url)
     if state.kind == "legado":
         msg += " " + mig.legacy_result_message(mig.migrate(settings.database_url, settings.backup_dir))
@@ -106,5 +107,5 @@ async def restore_do(request: Request, settings=Depends(get_settings)):
             revoke_all_except(s, request.app.state.clock(), keep_token=request.cookies.get(COOKIE_NAME))
     elif state.kind == "pendente":
         return redirect("/database", err=msg + " ATENÇÃO: o backup é de uma versão anterior. Pare o servidor e rode "
-                                              "`python -m app.dbtools migrar`.")
-    return redirect("/database", ok=msg)
+                                              "`python -m app.dbtools migrar`." + notice)
+    return redirect("/database", ok=msg + notice)

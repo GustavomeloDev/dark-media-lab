@@ -15,9 +15,11 @@
       <div><label>Dia</label><input type="date" name="day" value="{{ e.scheduled_at.date().isoformat() }}"></div>
       <div><label>Hora</label><input type="time" name="hour" value="{{ e.scheduled_at.strftime('%H:%M') }}"></div>
     </div>
-    <label>Roteiro vinculado</label><select name="script_id"><option value="">—</option>{% for s in e.pauta.scripts %}<option value="{{ s.id }}" {{ 'selected' if e.script_id==s.id }}>{{ s.title }} ({{ E.SCRIPT_STATUS[s.status] }})</option>{% endfor %}</select>
-    <label>Título nesta plataforma</label><input type="text" name="platform_title" value="{{ e.platform_title }}">
-    <label>Legenda / descrição nesta plataforma</label><textarea name="platform_caption" style="min-height:120px">{{ e.platform_caption }}</textarea>
+    <label>Roteiro vinculado</label><select name="script_id" id="entry-script"><option value="">—</option>{% for s in e.pauta.scripts %}<option value="{{ s.id }}" {{ 'selected' if e.script_id==s.id }} data-title="{{ s.title }}" data-caption="{{ with_tags(s.description, s.hashtags) }}">{{ s.title }} ({{ E.SCRIPT_STATUS[s.status] }})</option>{% endfor %}</select>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-fill="#entry-script">Preencher com dados do roteiro</button>
+      <span class="muted small" id="fill-status" role="status">Preenche só título e legenda vazios. Não salva: revise, adapte à plataforma e clique em Salvar.</span></div>
+    <label>Título nesta plataforma</label><input type="text" name="platform_title" data-fill-with="title" value="{{ e.platform_title }}">
+    <label>Legenda / descrição nesta plataforma</label><textarea name="platform_caption" data-fill-with="caption" style="min-height:120px">{{ e.platform_caption }}</textarea>
     <label>Notas</label><textarea name="notes">{{ e.notes }}</textarea>
     <button class="btn primary" style="margin-top:10px">Salvar</button>
   </form>
@@ -35,5 +37,23 @@
       <p class="small muted">Descrição base do roteiro (adapte, não copie igual para todas as plataformas):</p><p class="small">{{ e.script.description or '—' }}</p>
       <p class="small">{{ e.script.hashtags|join(' ') }}</p>{% endif %}
   </div>
+</div>
+<div class="card" id="publicar" style="margin-top:16px">
+  <h2>Pronto para publicar</h2>
+  <p class="muted small">Textos <b>salvos</b> deste item (alterações ainda não salvas acima não aparecem aqui). Copie daqui na hora de publicar e confira na plataforma antes de confirmar.</p>
+  {% if e.status not in ('aprovado', 'publicado') %}<div class="warnbox small">Este item ainda não foi aprovado: o texto pode mudar.</div>{% endif %}
+  <label>Título</label>
+  {% if kit.title %}<input type="text" id="copy-title" readonly value="{{ kit.title }}">
+  {% else %}<div class="badbox small">Sem título salvo para esta plataforma. Preencha acima e salve antes de publicar.</div>{% endif %}
+  <button type="button" class="btn sm" style="margin-top:6px" data-copy="#copy-title" {{ 'disabled' if not kit.title }}>Copiar título</button>
+  <label>Descrição com hashtags</label>
+  {% if kit.caption_from_script %}<div class="warnbox small">Legenda da plataforma vazia: esta é a descrição do roteiro, sem adaptação.</div>{% endif %}
+  {% if kit.caption %}<textarea id="copy-caption" readonly style="min-height:120px">{{ kit.caption }}</textarea>
+  {% else %}<div class="warnbox small">Sem legenda, descrição ou hashtags salvas.</div>{% endif %}
+  <button type="button" class="btn sm" style="margin-top:6px" data-copy="#copy-caption" {{ 'disabled' if not kit.caption }}>Copiar descrição com hashtags</button>
+  <label>Comentário fixado</label>
+  {% if kit.comment %}<textarea id="copy-comment" readonly>{{ kit.comment }}</textarea>
+  {% else %}<div class="muted small">{{ 'O roteiro vinculado não tem comentário fixado.' if e.script else 'Vincule um roteiro para ter o comentário fixado.' }}</div>{% endif %}
+  <button type="button" class="btn sm" style="margin-top:6px" data-copy="#copy-comment" {{ 'disabled' if not kit.comment }}>Copiar comentário fixado</button>
 </div>
 {% endblock %}

@@ -24,13 +24,13 @@
   <div class="card">
     <h2>Ângulo e fatos-chave</h2>
     <p>{{ p.angle or '—' }}</p>
-    {% if p.fact_lines %}<ul>{% for f in p.fact_lines %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}<div class="warnbox">Sem fatos-chave: o roteiro por template ficará só com marcadores, e a IA não terá base factual.</div>{% endif %}
+    {% if labeled_facts %}<ul>{% for label, fact in labeled_facts %}<li>{{ fact }} <span class="badge {{ 'b-ok' if label.endswith('; verificada') else 'b-warn' }}" style="white-space:normal">{{ label }}</span></li>{% endfor %}</ul>{% else %}<div class="warnbox">Sem fatos-chave: o roteiro por template ficará só com marcadores, e a IA não terá base factual.</div>{% endif %}
   </div>
   <div class="card" id="fontes">
     <h2>Fontes ({{ p.sources|length }})</h2>
     {% if p.sources %}<ul class="list-plain">{% for s in p.sources %}
       <li class="spread"><div><span class="badge">{{ E.SOURCE_KINDS[s.kind].split(' (')[0] }}</span> {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
-        {% if s.note %}<div class="muted small">{{ s.note }}</div>{% endif %}</div>
+        {% if s.note %}<div class="muted small" style="white-space:pre-line">{{ s.note }}</div>{% endif %}</div>
         <form method="post" action="/sources/{{ s.id }}/delete" class="inline">{{ csrf_input(request) }}<button class="btn sm danger" data-confirm="Remover fonte?">×</button></form></li>{% endfor %}</ul>
     {% else %}<div class="warnbox">Nenhuma fonte. Roteiros desta pauta não podem ser aprovados sem fonte.</div>{% endif %}
     <form method="post" action="/pautas/{{ p.id }}/sources">{{ csrf_input(request) }}

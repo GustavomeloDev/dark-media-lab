@@ -75,7 +75,8 @@ async def create_entry(request: Request, db: Session = Depends(get_db)):
 def entry_detail(eid: int, request: Request, db: Session = Depends(get_db)):
     e = get_or_404(db, CalendarEntry, eid)
     siblings = list(db.scalars(select(CalendarEntry).where(CalendarEntry.pauta_id == e.pauta_id)))
-    return render(request, "calendar_entry.html", e=e, warnings=pipeline.duplicate_title_warnings(e, siblings),
+    return render(request, "calendar_entry.html", e=e, kit=pipeline.publish_kit(e),
+                  with_tags=pipeline.caption_with_hashtags, warnings=pipeline.duplicate_title_warnings(e, siblings),
                   blockers_approve=pipeline.calendar_transition_blockers(e, "aprovado"))
 
 

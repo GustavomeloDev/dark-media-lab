@@ -21,7 +21,7 @@ from app.logging_setup import setup_logging
 from app.models import utcnow
 from app.security import ensure_loopback_bind, install as install_security
 from app.seed import seed_channels
-from app.web.routes import auth, calendar, channels, dashboard, database, hooks, pautas, radar, scripts, settings as settings_routes
+from app.web.routes import auth, calendar, channels, dashboard, database, hooks, package, pautas, radar, scripts, settings as settings_routes
 
 WEB = Path(__file__).parent / "web"
 log = logging.getLogger(__name__)
@@ -57,7 +57,8 @@ def create_app(settings: Settings | None = None, http_client=None, clock=None) -
     # Ordem (de fora para dentro): cabeçalhos -> host -> origem -> login -> limite de corpo -> rotas.
     install_security(app, auth=AuthMiddleware)
 
-    for r in (auth, dashboard, radar, pautas, hooks, scripts, calendar, channels, settings_routes, database):
+    # package antes de pautas: /pautas/pacote não pode cair em /pautas/{pid}.
+    for r in (auth, dashboard, radar, package, pautas, hooks, scripts, calendar, channels, settings_routes, database):
         app.include_router(r.router)
 
     @app.exception_handler(StarletteHTTPException)

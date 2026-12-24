@@ -153,6 +153,9 @@ Salvaguardas do `migrar`:
       ├─► Roteiro: esqueleto por duração | Claude | colar JSON → editor de cenas → checagens de qualidade
       │            └─ afirmações do roteiro vão para a CHECAGEM como pendentes
       ├─► Checagem: fonte + verificação por afirmação
+      │
+      ├─► Pacote JSON (/pautas/pacote): cria pauta + fontes + afirmações + ganchos + roteiro numa transação,
+      │   direto ou a partir de uma oportunidade aberta; entra sempre pendente de checagem e como rascunho
       ▼
  Aprovação humana do roteiro (travas) ──► Export .md (entregáveis) + .srt (legendas)
       ▼

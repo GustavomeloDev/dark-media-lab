@@ -1,4 +1,5 @@
 """Travas do fluxo editorial. A automação economiza trabalho; a aprovação é humana."""
+import re
 
 
 class GateError(ValueError):
@@ -45,3 +46,22 @@ def duplicate_title_warnings(entry, siblings) -> list[str]:
         if s.id != entry.id and s.platform != entry.platform and t and s.platform_title.strip().lower() == t:
             warnings.append(f"Título idêntico ao de {s.platform}: adapte para cada plataforma.")
     return warnings
+
+
+def caption_with_hashtags(text: str, hashtags: list[str]) -> str:
+    """Texto + hashtags do roteiro que ainda não aparecem nele (sem repetir)."""
+    text = (text or "").strip()
+    missing = [t for t in hashtags or [] if not re.search(re.escape(t) + r"(?!\w)", text, re.IGNORECASE)]
+    return "\n\n".join(part for part in (text, " ".join(missing)) if part)
+
+
+def publish_kit(entry) -> dict:
+    """Textos SALVOS para copiar na hora de publicar. O título é só o desta plataforma: se faltar,
+    fica vazio (nunca é trocado pelo da pauta ou do roteiro)."""
+    script = entry.script
+    own = (entry.platform_caption or "").strip()
+    base = own or (script.description if script else "") or ""
+    return {"title": (entry.platform_title or "").strip(),
+            "caption": caption_with_hashtags(base, script.hashtags if script else []),
+            "caption_from_script": bool(not own and script and base.strip()),
+            "comment": ((script.pinned_comment if script else "") or "").strip()}

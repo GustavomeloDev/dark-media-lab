@@ -15,6 +15,7 @@ from app.web.deps import form_data, get_db, get_or_404, get_settings, redirect, 
 
 router = APIRouter()
 log = logging.getLogger(__name__)
+PAUTAS_IN_RANKING = 30
 
 
 def _ranked(hooks):
@@ -129,5 +130,10 @@ def hooks_ranking(request: Request, channel: str = "", db: Session = Depends(get
         by_structure.setdefault(h.structure, []).append(h.rating_total)
     structure_avg = sorted(((k, sum(v) / len(v), len(v)) for k, v in by_structure.items()), key=lambda x: -x[1])
     channels = list(db.scalars(select(Channel)))
-    return render(request, "hooks_ranking.html", hooks=hooks[:100], structure_avg=structure_avg,
+    recent = select(Pauta).where(Pauta.status != "arquivada").order_by(Pauta.updated_at.desc(), Pauta.id.desc())
+    if channel:
+        recent = recent.where(Pauta.channel_id == int(channel))
+    pautas = list(db.scalars(recent.limit(PAUTAS_IN_RANKING + 1)))  # uma a mais só para saber se há outras
+    return render(request, "hooks_ranking.html", pautas=pautas[:PAUTAS_IN_RANKING],
+                  more_pautas=len(pautas) > PAUTAS_IN_RANKING, hooks=hooks[:100], structure_avg=structure_avg,
                   structures=STRUCTURES, channels=channels, f={"channel": channel})

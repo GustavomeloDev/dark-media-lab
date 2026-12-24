@@ -7,10 +7,12 @@ from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.domain import facts
 from app.domain.enums import FORMATS
 from app.models import CalendarEntry, Channel, Claim, Pauta, Source
 from app.schemas import ClaimForm, PautaForm, SourceForm, errors_to_text
 from app.security import MAX_IMPORT_BYTES
+from app.services.content import pauta_key
 from app.web.deps import form_data, get_db, get_or_404, redirect, render
 
 router = APIRouter()
@@ -77,7 +79,7 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)):
     if missing:
         return redirect("/pautas", err=f"CSV sem as colunas obrigatórias: {', '.join(sorted(missing))}.")
     channels = {c.slug: c for c in db.scalars(select(Channel))}
-    existing = {(p.channel_id, p.title.strip().lower()) for p in db.scalars(select(Pauta))}
+    existing = {pauta_key(p.channel_id, p.title) for p in db.scalars(select(Pauta))}
     created, skipped, errors = 0, 0, []
     for i, row in enumerate(reader, start=2):
         ch = channels.get((row.get("canal_slug") or "").strip())
@@ -94,7 +96,7 @@ async def import_csv(file: UploadFile, db: Session = Depends(get_db)):
         except (ValidationError, ValueError) as e:
             errors.append(f"linha {i}: {errors_to_text(e) if isinstance(e, ValidationError) else e}")
             continue
-        key = (ch.id, form.title.lower())
+        key = pauta_key(ch.id, form.title)
         if key in existing:
             skipped += 1
             continue
@@ -111,7 +113,8 @@ def pauta_detail(pid: int, request: Request, db: Session = Depends(get_db)):
     p = get_or_404(db, Pauta, pid)
     channels = list(db.scalars(select(Channel)))
     entries = list(db.scalars(select(CalendarEntry).where(CalendarEntry.pauta_id == pid).order_by(CalendarEntry.scheduled_at)))
-    return render(request, "pauta_detail.html", pauta=p, channels=channels, entries=entries, formats=FORMATS)
+    return render(request, "pauta_detail.html", pauta=p, channels=channels, entries=entries, formats=FORMATS,
+                  labeled_facts=facts.labeled_facts(p))
 
 
 @router.post("/pautas/{pid}")
@@ -190,7 +193,17 @@ async def verify_claim(cid: int, request: Request, db: Session = Depends(get_db)
 @router.post("/claims/{cid}/delete")
 def delete_claim(cid: int, db: Session = Depends(get_db)):
     c = get_or_404(db, Claim, cid)
-    pid = c.pauta_id
+    pid, text = c.pauta_id, c.text
     db.delete(c)
+    db.flush()  # obtém a trava de escrita; só então relê a pauta e as outras afirmações
+    p = db.get(Pauta, pid, populate_existing=True)
+    remaining = list(db.scalars(select(Claim.text).where(Claim.pauta_id == pid)))
+    p.key_facts, result = facts.remove_fact(p.key_facts, text, remaining)
     db.commit()
-    return redirect(f"/pautas/{pid}#checagem", ok="Afirmação removida.")
+    msg = "Afirmação removida. " + {
+        "removido": "O fato-chave correspondente também foi removido.",
+        "mantido": "O fato-chave foi mantido, porque outra afirmação tem o mesmo texto.",
+        "ausente": "Nenhum fato-chave tinha esse texto."}[result]
+    if p.scripts:
+        msg += " Os roteiros desta pauta não foram alterados e ainda podem conter a afirmação: revise-os."
+    return redirect(f"/pautas/{pid}#checagem", ok=msg)

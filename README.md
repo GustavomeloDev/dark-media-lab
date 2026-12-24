@@ -36,7 +36,7 @@ A aplicação exige **login** (Etapa 3.3) e funciona **só no próprio computado
 - Só são aceitas requisições com cabeçalho `Host` local (`127.0.0.1`, `localhost` ou `[::1]`, em qualquer porta). Isso bloqueia ataques de *DNS rebinding*.
 - Ações que alteram dados (POST/PUT/PATCH/DELETE) só são aceitas se o `Origin` — ou, na falta dele, o `Referer` — for a própria aplicação, e se trouxerem o **token CSRF** da sessão (veja abaixo). Formulários enviados por outros sites recebem **403** e nada é alterado. Se aparecer esse erro ao usar a aplicação, abra-a pelo endereço local (ex.: http://127.0.0.1:8000) e verifique se alguma extensão do navegador remove esses cabeçalhos.
 - Cabeçalhos de segurança em todas as respostas: `X-Frame-Options: DENY`, `Content-Security-Policy` (scripts só do próprio servidor; não pode ser aberta dentro de outro site), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
-- Importações (CSV de pautas, JSON de ganchos e roteiros): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
+- Importações (CSV de pautas, JSON de ganchos, de roteiros e pacote): limite de **2 MB** (2 × 1024 × 1024 bytes); acima disso nada é importado.
 
 ### Login e sessão (Etapa 3.3)
 
@@ -219,13 +219,34 @@ Revise o arquivo gerado em `app/migrations/versions/` e defina `destructive = Fa
 
 No `.env`, defina `DML_LLM_PROVIDER=anthropic` e autentique com `ant auth login` (ou defina `ANTHROPIC_API_KEY` no ambiente). Sem isso, use o modo template ou copie o prompt pronto e cole a resposta JSON.
 
+### Importar um pacote JSON (pauta completa de uma vez)
+
+1. Em **Banco de pautas**, clique em **Importar pacote** (ou abra uma oportunidade aberta e use o botão dela).
+2. Escolha canal e duração, escreva o tema, clique em **Atualizar prompt** e depois em **Copiar prompt**.
+3. Cole o prompt num assistente que consiga abrir links. Se ele disser que não abriu alguma fonte, não aproveite o pacote.
+4. Cole o JSON, clique em **Pré-visualizar**, confira e clique em **Gravar pacote**.
+5. Na pauta, abra cada fonte, procure o trecho com Ctrl+F e só então marque a afirmação como verificada.
+
+O modelo está em `docs/exemplo_pacote.json` (os trechos e o link dele são só demonstração). Regras principais:
+
+- Qualquer erro recusa o pacote inteiro e nada é gravado. Campo desconhecido, chave repetida e pauta com o mesmo título no canal também são recusados.
+- Cada afirmação, exceto `opiniao`, precisa de `source` e de `excerpt`, o trecho literal da fonte. O trecho vai para a nota da fonte como "Trecho informado pela IA, conferir".
+- Os fatos-chave são montados a partir das afirmações que não são opinião. Ao excluir uma afirmação, o fato-chave igual sai junto (fica se outra afirmação tiver o mesmo texto); os roteiros não são alterados.
+- A página da pauta e os prompts de ganchos e roteiros mostram o tipo e a situação de cada fato-chave, ou "sem checagem registrada" quando não há afirmação com o mesmo texto.
+- Afirmações entram sempre como não verificadas e o roteiro como rascunho.
+- Limites: 2 MB, 30 fontes, 60 afirmações, 30 ganchos e 60 cenas.
+
+### Publicar com o calendário
+
+Na tela do item, **Preencher com dados do roteiro** completa só título e legenda vazios e não salva: revise e clique em **Salvar**. O bloco **Pronto para publicar** copia o título, a descrição com hashtags e o comentário fixado, sempre com os textos salvos.
+
 ## Testes
 
 ```bash
 .venv/bin/python -m pytest -q
 ```
 
-421 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 70 de redefinição de senha). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+608 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 
