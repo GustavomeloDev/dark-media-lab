@@ -6,6 +6,8 @@ import signal
 import subprocess
 import sys
 import threading
+import time
+import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -117,6 +119,16 @@ def test_strange_file_names_do_not_stop_the_queue(tmp_path):
     resumo = json.loads((tmp_path / "saida/resumo.json").read_text(encoding="utf-8"))["pedidos"]
     assert [(x["arquivo"], x["situacao"]) for x in resumo] == [("ação ✓.json", "pronto"), ("a\ufffd.json", "repetido"),
                                                               ("b\ufffd.json", "invalido")]
+
+
+def test_narration_near_the_size_limit_does_not_hold_the_queue(tmp_path):
+    for id, enchimento in ((1, " "), (2, ".")):
+        gravar(tmp_path, novo_pedido(id, [("a" + enchimento * 260_000 + " Fim.", "", "")]))
+        assert 255_000 < (tmp_path / f"pedido-{id}.json").stat().st_size <= 256 * 1024
+    inicio = time.monotonic()
+    codigo, saida = executar("rodar", tmp_path)
+    assert codigo == 0 and len(videos(tmp_path)) == 2, saida
+    assert time.monotonic() - inicio < 30
 
 
 # ---------------------------------------------------------------- entrega
@@ -302,7 +314,9 @@ def test_tool_uses_only_the_standard_library():
 def test_root_pytest_collects_only_the_app():
     r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"], cwd=apoio.RAIZ,
                        capture_output=True, text=True, encoding="utf-8")
-    assert r.returncode in (0, 2, 5) and "producao/" not in r.stdout  # 2: ambiente sem as dependências do aplicativo
+    assert "producao/" not in r.stdout  # em ambiente sem as dependências do aplicativo, a coleta para antes:
+    projeto = tomllib.loads((apoio.RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    assert projeto["tool"]["pytest"]["ini_options"] == {"testpaths": ["tests"]}
 
 
 def test_generated_files_stay_out_of_git(tmp_path):

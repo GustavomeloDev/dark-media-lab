@@ -1,14 +1,15 @@
 REVISAR: Jonas e a baleia? Não é bem isso
 
-Pedido:   pedido-12.json (roteiro 12, aprovado em 2026-12-24T03:00:00Z)
+Pedido:   pedido-12 (1).json (roteiro 12, aprovado em 2026-12-24T03:00:00Z)
 Vídeo:    pedido-12-8c916892-REVISAR.mp4, 0:02,9
 Gerador:  falso
-Execução: 2026-12-24T20:21:29Z a 2026-12-24T20:21:30Z, 0:00,9 no total
+Execução: 2026-12-24T21:01:06Z a 2026-12-24T21:01:07Z, 0:01,0 no total
 
 PENDÊNCIAS: ouça estes trechos antes de publicar
 - Frase 3, de 0:02,0 a 0:02,6: “Jonas embarcou em Jope rumo a Társis.”
     ouvido: “(simulado) outra coisa” · reprovada nas 4 tentativas; usada a de melhor nota
-    para refazer: refazer pedido-12.json --frase 3
+    para refazer, na raiz do repositório:
+    python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3
 
 AVISOS
 - GERADOR FALSO: vídeo de teste, com tons e cores no lugar da voz e das imagens.
@@ -18,7 +19,7 @@ ETAPAS
     falhou uma vez: foi encerrada pelo sistema, provavelmente por falta de memória
 - conferência da fala: 0:00,2, 6 novo(s), 0 reaproveitado(s), 2 processo(s)
 - imagens: 0:00,0, 0 novo(s), 2 reaproveitado(s), 0 processo(s)
-- montagem: 0:00,7, 1 novo(s), 0 reaproveitado(s), 1 processo(s)
+- montagem: 0:00,6, 1 novo(s), 0 reaproveitado(s), 1 processo(s)
 
 FRASES
   1. 0:00,2  cena 1  A Bíblia não diz que foi uma baleia.

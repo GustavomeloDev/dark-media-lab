@@ -9,6 +9,7 @@ from pathlib import Path
 
 from producao import geradores, relatorio
 from producao.arquivos import ErroProducao, Itens, Pasta, arquivo_comum, sha256_arquivo
+from producao.atual import comparar
 from producao.frases import dividir, falada
 from producao.pedido import Pedido, PedidoInvalido, avisos, ler_pedido, listar, nome_legivel, resumo
 from producao.processos import FalhaEtapa, executar
@@ -70,13 +71,15 @@ def imagens_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
 class Producao:
     """Um pedido, do texto ao MP4."""
 
-    def __init__(self, pasta: Pasta, trava: int, pedido: Pedido, nome_gerador: str, avisar=print):
+    def __init__(self, pasta: Pasta, trava: int, pedido: Pedido, caminho: Path, conflito: str | None, nome_gerador: str,
+                 avisar=print):
         self.pasta, self.trava, self.pedido, self.avisar = pasta, trava, pedido, avisar
         self.nome_gerador, self.gerador = nome_gerador, geradores.carregar(nome_gerador)
         self.itens = Itens(pasta)
         self.novos: set[str] = set()
         self.etapas: dict[str, dict] = {}
-        self.rel = relatorio.novo(pedido, nome_gerador, [self.gerador.AVISO, *avisos(pedido)])
+        self.conflito, self.comando = conflito, relatorio.comando_refazer(pasta.raiz / caminho.name)
+        self.rel = relatorio.novo(pedido, nome_gerador, [*filter(None, [conflito]), self.gerador.AVISO, *avisos(pedido)])
 
     # ---- etapas
     def _etapa(self, etapa: str) -> dict:
@@ -218,7 +221,11 @@ class Producao:
             return None
         (self.pasta.saida / f"{self._outro(nome)}.mp4").unlink(missing_ok=True)
         self.avisar("  já estava pronto; nada foi refeito")
-        return rel
+        # O vídeo é o mesmo, mas o arquivo pode ter mudado de nome, ou um pedido concorrente surgido ou sumido.
+        atual = relatorio.atualizar(rel, self.pedido.arquivo, self.conflito, self.comando)
+        if atual != rel:
+            relatorio.gravar(self.pasta, self.pedido.nome, atual)
+        return atual
 
     def _montar(self, frases: list[dict], imagens: dict[int, dict]) -> tuple[Path, dict]:
         plano = {"frases": [{"cena": f["cena"], "texto": f["texto"], "audio": str(self.itens.arquivo("frase", f["audio"]))}
@@ -242,7 +249,7 @@ class Producao:
     def _publicar(self, chave, nome, montado, frases, imagens, inicio) -> dict:
         video, tempos = montado
         sha, saida = sha256_arquivo(video), self.pasta.saida
-        relatorio.concluir(self.rel, nome, sha, tempos, frases, imagens, self.novos, self.pedido)
+        relatorio.concluir(self.rel, nome, sha, tempos, frases, imagens, self.novos, self.pedido, self.comando)
         self._tempos(inicio)
         # O vídeo é o último a aparecer: quando ele está na pasta, o relatório dele também está.
         relatorio.gravar(self.pasta, self.pedido.nome, self.rel)
@@ -272,10 +279,16 @@ def _limpar(tmp: Path) -> None:
         resto.unlink(missing_ok=True)
 
 
-def produzir(pasta: Pasta, trava: int, pedido: Pedido, gerador: str, avisar=print) -> dict:
+def produzir(pasta: Pasta, trava: int, pedido: Pedido, caminho: Path, conflito: str | None, gerador: str,
+             avisar=print) -> dict:
     """Um pedido com problema vira uma linha no resumo; nunca derruba os outros."""
+    linha = _produzir(pasta, trava, pedido, caminho, conflito, gerador, avisar)
+    return {**linha, "detalhe": " · ".join(filter(None, [linha["detalhe"], conflito]))}
+
+
+def _produzir(pasta, trava, pedido, caminho, conflito, gerador, avisar) -> dict:
     try:
-        rel = Producao(pasta, trava, pedido, gerador, avisar).executar()
+        rel = Producao(pasta, trava, pedido, caminho, conflito, gerador, avisar).executar()
         return {"arquivo": pedido.arquivo, "situacao": rel["situacao"], "video": rel["video"]["arquivo"],
                 "detalhe": f"{len(rel['pendencias'])} pendência(s)" if rel["pendencias"] else ""}
     except ErroProducao as e:
@@ -289,27 +302,46 @@ def produzir(pasta: Pasta, trava: int, pedido: Pedido, gerador: str, avisar=prin
         _limpar(pasta.tmp)
 
 
+def _ler_pasta(raiz: Path) -> list[tuple[Path, Pedido | PedidoInvalido]]:
+    lidos = []
+    for caminho in listar(raiz):
+        try:
+            lidos.append((caminho, ler_pedido(caminho)))
+        except PedidoInvalido as e:
+            lidos.append((caminho, e))
+    return lidos
+
+
+def _substituido(pasta: Pasta, pedido: Pedido, novos: str) -> dict:
+    """O pedido antigo não gera vídeo; o que ele já tinha gerado fica na pasta, com aviso."""
+    antigos = [v for s in ("", "-REVISAR") if (pasta.saida / (v := f"{pedido.nome}{s}.mp4")).exists()]
+    aviso = f"o vídeo {' e '.join(antigos)}, que está na pasta, ficou desatualizado" if antigos else ""
+    return {"arquivo": pedido.arquivo, "situacao": "substituido", "video": None,
+            "detalhe": " · ".join(filter(None, [f"há um pedido mais novo deste roteiro: {novos}", aviso]))}
+
+
 def rodar(raiz: Path, gerador: str = "falso", avisar=print) -> list[dict]:
     pasta = Pasta(raiz)
     pasta.preparar()
     trava = pasta.travar()
     try:
         linhas, vistos = [], {}
-        arquivos = listar(pasta.raiz)
-        for n, caminho in enumerate(arquivos, 1):
+        arquivos = _ler_pasta(pasta.raiz)
+        substituidos, conflitos = comparar([p for _, p in arquivos if isinstance(p, Pedido)])
+        for n, (caminho, pedido) in enumerate(arquivos, 1):
             arquivo = nome_legivel(caminho)
             avisar(f"[{n}/{len(arquivos)}] {arquivo}")
-            try:
-                pedido = ler_pedido(caminho)
-            except PedidoInvalido as e:
-                linha = {"arquivo": arquivo, "situacao": "invalido", "video": None, "detalhe": str(e)}
+            if isinstance(pedido, PedidoInvalido):
+                linha = {"arquivo": arquivo, "situacao": "invalido", "video": None, "detalhe": str(pedido)}
+            elif pedido.integridade in vistos:
+                linha = {"arquivo": arquivo, "situacao": "repetido", "video": None,
+                         "detalhe": f"mesmo conteúdo de {vistos[pedido.integridade]}"}
             else:
-                if pedido.integridade in vistos:
-                    linha = {"arquivo": arquivo, "situacao": "repetido", "video": None,
-                             "detalhe": f"mesmo conteúdo de {vistos[pedido.integridade]}"}
+                vistos[pedido.integridade] = arquivo
+                if novos := substituidos.get(pedido.integridade):
+                    linha = _substituido(pasta, pedido, novos)
                 else:
-                    vistos[pedido.integridade] = arquivo
-                    linha = produzir(pasta, trava, pedido, gerador, avisar)
+                    linha = produzir(pasta, trava, pedido, caminho, conflitos.get(pedido.integridade), gerador, avisar)
             avisar("  " + relatorio.linha(linha))
             linhas.append(linha)
             _gravar_resumo(pasta, linhas, avisar)
@@ -326,6 +358,9 @@ def refazer(caminho: Path, frase: int | None = None, cena: int | None = None, ge
     pasta.preparar()
     trava = pasta.travar()
     try:
+        substituidos, conflitos = comparar([pedido, *(p for _, p in _ler_pasta(pasta.raiz) if isinstance(p, Pedido))])
+        if novos := substituidos.get(pedido.integridade):
+            raise ErroProducao(f"{pedido.arquivo} foi substituído por um pedido mais novo deste roteiro: {novos}")
         escolhas = Escolhas(pasta, pedido.id)
         if frase is not None:
             tipo, itens = "frase", escolhas.itens("frase", frases_do_pedido(pedido))
@@ -341,7 +376,7 @@ def refazer(caminho: Path, frase: int | None = None, cena: int | None = None, ge
             item = itens[cena]
         nova = escolhas.refazer(tipo, item)
         avisar(f"{caminho.name}: {'frase' if tipo == 'frase' else 'imagem da cena'} {frase or cena}, versão {nova}")
-        linha = produzir(pasta, trava, pedido, gerador, avisar)
+        linha = produzir(pasta, trava, pedido, caminho, conflitos.get(pedido.integridade), gerador, avisar)
         avisar("  " + relatorio.linha(linha))
         linhas = [linha if x["arquivo"] == linha["arquivo"] else x for x in relatorio.ler_resumo(pasta)]
         _gravar_resumo(pasta, linhas if linha in linhas else [*linhas, linha], avisar)
