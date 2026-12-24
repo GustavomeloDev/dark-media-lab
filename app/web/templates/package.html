@@ -37,7 +37,7 @@
   <h3 style="margin-top:16px">Roteiro — entra como rascunho</h3>
   <p><b>{{ p.script.title }}</b> · {{ presets[p.script.preset].label }} · narração estimada em {{ '%.0f'|format(preview.seconds) }}s</p>
   <table><tr><th>Cena</th><th>Narração</th><th>Texto na tela</th><th>Tempo</th></tr>
-  {% for s, sec in preview.scenes %}<tr><td class="small">{{ loop.index }}. {{ s.beat }}</td><td>{{ s.narration }}</td><td class="small">{{ s.on_screen_text or '—' }}</td><td class="small">~{{ '%.0f'|format(sec) }}s</td></tr>{% endfor %}</table>
+  {% for s, sec in preview.scenes %}<tr><td class="small">{{ loop.index }}. {{ s.beat }}</td><td>{{ s.narration }}</td><td class="small" style="white-space:pre-line">{{ s.on_screen_text or '—' }}</td><td class="small">~{{ '%.0f'|format(sec) }}s</td></tr>{% endfor %}</table>
   <p class="small"><b>Descrição:</b> {{ p.script.description or '—' }}<br><b>Hashtags:</b> {{ p.script.hashtags|join(' ') or '—' }}<br><b>Comentário fixado:</b> {{ p.script.pinned_comment or '—' }}</p>
 </div>
 {% endif %}
