@@ -1,0 +1,24 @@
+{
+ "tipo": "dml-pedido-producao",
+ "versao": 1,
+ "roteiro": {
+  "id": 12,
+  "titulo": "Jonas e a baleia? Não é bem isso",
+  "aprovado_em": "2026-12-24T03:00:00Z"
+ },
+ "cenas": [
+  {
+   "ordem": 1,
+   "narracao": "A Bíblia não diz que foi uma baleia. E quase todo mundo repete isso sem perceber.",
+   "texto_na_tela": "Não era baleia?\nO que o texto de Jonas diz",
+   "prompt_imagem": "small ancient wooden boat on a dark stormy sea at night, high waves, moonlight through clouds, photorealistic, cinematic"
+  },
+  {
+   "ordem": 2,
+   "narracao": "Jonas embarcou em Jope rumo a Társis.",
+   "texto_na_tela": "Jope → Társis\nJonas 1:3",
+   "prompt_imagem": "ancient harbor with wooden ships at dawn, stone pier, calm sea, soft light, photorealistic, cinematic"
+  }
+ ],
+ "integridade": "sha256:8c9168926fe891001567dbb40ef6e8e0f95909f48512db77880ce8ab1d868433"
+}
