@@ -1,0 +1,17 @@
+# Projeto à parte: o aplicativo (pasta app/) não depende de nada daqui, e nada daqui depende dele.
+[project]
+name = "dml-producao"
+version = "0.1.0"
+description = "Fila local de produção de vídeo do Dark Media Lab."
+requires-python = ">=3.11"
+dependencies = []  # só a biblioteca padrão; o ffmpeg é instalado no sistema
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3"]  # xdist: só para rodar os testes em paralelo
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+
+[tool.setuptools]
+packages = []

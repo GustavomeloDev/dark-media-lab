@@ -1,0 +1,127 @@
+{
+ "tipo": "dml-relatorio-producao",
+ "versao": 1,
+ "situacao": "revisar",
+ "erro": null,
+ "pedido": {
+  "arquivo": "pedido-12 (1).json",
+  "id": 12,
+  "titulo": "Jonas e a baleia? Não é bem isso",
+  "aprovado_em": "2026-12-24T03:00:00Z",
+  "integridade": "sha256:8c9168926fe891001567dbb40ef6e8e0f95909f48512db77880ce8ab1d868433"
+ },
+ "gerador": "falso",
+ "inicio": "2026-12-24T21:01:06Z",
+ "fim": "2026-12-24T21:01:07Z",
+ "segundos": 1.0,
+ "video": {
+  "arquivo": "pedido-12-8c916892-REVISAR.mp4",
+  "sha256": "2249db0bf872077cc217b62ad0b2c065e4d2d0b3d0f1709e9a601ad9f3bd9054",
+  "duracao_s": 2.9
+ },
+ "etapas": [
+  {
+   "nome": "narração",
+   "segundos": 0.2,
+   "processos": 2,
+   "novos": 3,
+   "reaproveitados": 3,
+   "falhas": [
+    "foi encerrada pelo sistema, provavelmente por falta de memória"
+   ]
+  },
+  {
+   "nome": "conferência da fala",
+   "segundos": 0.2,
+   "processos": 2,
+   "novos": 6,
+   "reaproveitados": 0,
+   "falhas": []
+  },
+  {
+   "nome": "imagens",
+   "segundos": 0.0,
+   "processos": 0,
+   "novos": 0,
+   "reaproveitados": 2,
+   "falhas": []
+  },
+  {
+   "nome": "montagem",
+   "segundos": 0.6,
+   "processos": 1,
+   "novos": 1,
+   "reaproveitados": 0,
+   "falhas": []
+  }
+ ],
+ "frases": [
+  {
+   "frase": 1,
+   "cena": 1,
+   "inicio_s": 0.2,
+   "fim_s": 0.76,
+   "texto": "A Bíblia não diz que foi uma baleia.",
+   "versao": 1,
+   "tentativas": 1,
+   "tentativa_usada": 1,
+   "aprovada": true,
+   "reaproveitada": true
+  },
+  {
+   "frase": 2,
+   "cena": 1,
+   "inicio_s": 1.06,
+   "fim_s": 1.7,
+   "texto": "E quase todo mundo repete isso sem perceber.",
+   "versao": 1,
+   "tentativas": 1,
+   "tentativa_usada": 1,
+   "aprovada": true,
+   "reaproveitada": true
+  },
+  {
+   "frase": 3,
+   "cena": 2,
+   "inicio_s": 2.0,
+   "fim_s": 2.57,
+   "texto": "Jonas embarcou em Jope rumo a Társis.",
+   "versao": 1,
+   "tentativas": 4,
+   "tentativa_usada": 2,
+   "aprovada": false,
+   "reaproveitada": false
+  }
+ ],
+ "cenas": [
+  {
+   "cena": 1,
+   "inicio_s": 0.0,
+   "imagem": true,
+   "versao": 2,
+   "reaproveitada": true
+  },
+  {
+   "cena": 2,
+   "inicio_s": 2.0,
+   "imagem": true,
+   "versao": 1,
+   "reaproveitada": true
+  }
+ ],
+ "pendencias": [
+  {
+   "frase": 3,
+   "cena": 2,
+   "inicio_s": 2.0,
+   "fim_s": 2.57,
+   "texto": "Jonas embarcou em Jope rumo a Társis.",
+   "ouvido": "(simulado) outra coisa",
+   "motivo": "reprovada nas 4 tentativas; usada a de melhor nota",
+   "refazer": "python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3"
+  }
+ ],
+ "avisos": [
+  "GERADOR FALSO: vídeo de teste, com tons e cores no lugar da voz e das imagens."
+ ]
+}

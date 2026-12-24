@@ -82,6 +82,7 @@ dark-media-lab/
 │   │   └── llm.py           # Claude (opcional)
 │   ├── services/            # orquestração (radar, geração, persistência, pedido de produção)
 │   └── web/                 # rotas, templates, CSS/JS
+├── producao/                # fila de vídeo: projeto à parte, com dependências e testes próprios
 ├── tests/                   # 82 testes (domínio, integrações simuladas, fluxo web, banco)
 │   └── fixtures/schema_v0_1.sql  # esquema exato da v0.1, para simular bancos existentes
 ├── docs/                    # arquitetura, plano, decisões, modelo CSV
