@@ -184,3 +184,6 @@ Trocar um prompt gera outro pedido. Se a escolha ficasse no pedido, a frase refe
 
 **2026-12-24 · A trava da fila é do sistema operacional (`flock`), e as etapas a herdam.**
 Um arquivo de trava comum ficaria para trás depois de uma queda. Herdada pelas etapas, ela também impede outra fila de entrar enquanto um processo antigo ainda grava.
+
+**2026-12-24 · Entre pedidos do mesmo roteiro, só a data de aprovação decide qual vale.**
+Dois arquivos na pasta saíam ambos como prontos, sem indicar o atual. O nome não serve (o navegador renomeia) e a data do arquivo muda ao copiar. Sem data ou com empate, a ferramenta avisa em vez de adivinhar, porque escolher errado publicaria um texto antigo.

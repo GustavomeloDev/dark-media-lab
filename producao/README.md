@@ -8,7 +8,7 @@ Lê os pedidos baixados do aplicativo e gera um MP4 e um relatório para cada um
 
 - Python 3.11 ou mais novo, sem pacotes extras.
 - `ffmpeg`, com o `ffprobe`.
-- Para os testes, `pytest`.
+- Para os testes, `pytest` e, para rodá-los em paralelo, `pytest-xdist`.
 
 ## Usar
 
@@ -23,12 +23,12 @@ python -m producao rodar producao/pedidos
 ```
 
 ```bash
-python -m producao refazer producao/pedidos/pedido-12.json --frase 3
+python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3
 ```
 
 - `validar` só confere; não cria nada.
 - `rodar` gera o que falta. Pode ser repetido à vontade: o que está pronto e inteiro é reaproveitado.
-- `refazer` pede outra versão da frase ou da imagem (`--cena N`) e refaz o vídeo. O número da frase está no relatório. Os próximos `rodar` mantêm essa escolha, inclusive em um pedido novo do mesmo roteiro.
+- `refazer` pede outra versão da frase ou da imagem (`--cena N`) e refaz o vídeo. Quando há frase pendente, o relatório traz o comando pronto para copiar e colar na raiz do repositório. Os próximos `rodar` mantêm essa escolha, inclusive em um pedido novo do mesmo roteiro.
 
 | Código de saída | Significado |
 |---|---|
@@ -38,6 +38,22 @@ python -m producao refazer producao/pedidos/pedido-12.json --frase 3
 | 3 | Tudo gerado, mas há vídeo `-REVISAR` |
 | 4 | Já há um comando em andamento na pasta |
 | 130 | Interrompido; rode de novo para continuar |
+
+## Mais de um pedido do mesmo roteiro
+
+Editar o roteiro no aplicativo gera um pedido novo, e o navegador pode salvá-lo ao lado do antigo como `pedido-12 (1).json`. Entre pedidos válidos do mesmo roteiro, só a data de aprovação decide; o nome e a data do arquivo não contam.
+
+- **Datas diferentes:** só o mais novo é produzido. O outro aparece no resumo como `SUBSTITUÍDO`, com o nome do mais novo, não muda o código de saída e não aceita `refazer`. Se ele já tinha um vídeo em `saida/`, o vídeo não é apagado, e o resumo avisa que está desatualizado.
+- **Datas iguais, ou algum sem data:** a ferramenta não escolhe. Todos são produzidos, com aviso no relatório e no resumo de cada um. Retire da pasta o que não vale; o aviso some no próximo `rodar`, sem refazer o vídeo.
+
+```text
+pedido-12.json
+    SUBSTITUÍDO: há um pedido mais novo deste roteiro: pedido-12 (1).json · o vídeo pedido-12-8c916892.mp4, que está na pasta, ficou desatualizado
+pedido-12 (1).json
+    PRONTO: pedido-12-61cc0e13.mp4
+```
+
+Com três ou mais pedidos, um é substituído se houver outro com data mais nova e nenhum estiver sem data. Se os mais novos empatarem entre si, eles são produzidos com aviso.
 
 ## O que aparece na pasta
 
@@ -64,7 +80,7 @@ Uma frase termina em `.`, `!`, `?` ou `…` (um ou mais, com aspas ou parêntese
 - o ponto é de abreviação (“Dr. Silva”, “pág. 12”, “586 a.C. Jerusalém”) ou de inicial (“J. R.”);
 - o ponto segue só o número de um item (“1. O sal.”).
 
-Sem espaço depois do sinal não há divisão: “2,5”, “3.000” e “Jonas 1:17” ficam inteiros. Na dúvida, a regra junta em vez de cortar.
+Sem espaço depois do sinal não há divisão: “2,5”, “3.000” e “Jonas 1:17” ficam inteiros. Na dúvida, a regra junta em vez de cortar. O tempo é proporcional ao tamanho do texto.
 
 ## Limites conhecidos
 
@@ -72,15 +88,19 @@ Sem espaço depois do sinal não há divisão: “2,5”, “3.000” e “Jonas
 - Pedidos colocados na pasta durante a execução entram no próximo `rodar`.
 - `trabalho/` só cresce; não há limpeza automática.
 - Não há como voltar a uma versão anterior depois de `refazer`.
-- A escolha do `refazer` vale para o roteiro: se houver dois pedidos dele na pasta com a mesma frase, os dois usam a versão nova.
+- A escolha do `refazer` vale para o roteiro: se dois pedidos dele, sem desempate pela data, tiverem a mesma frase, os dois usam a versão nova.
+- O aviso de vídeo desatualizado depende de o pedido antigo continuar na pasta. Se ele for apagado ou trocado pelo novo com o mesmo nome, o vídeo antigo fica em `saida/` sem aviso; o código no nome é outro.
+- O comando do relatório usa o lugar da pasta na última execução. Se mudar a pasta de lugar, rode de novo para atualizá-lo.
 - Se o MP4 for retirado de `saida/`, o próximo `rodar` monta o vídeo outra vez. Retire também o pedido da pasta.
 - Duas frases podem ficar juntas quando a primeira termina em abreviação ou letra maiúscula isolada (“Foi em 586 a.C. Depois…”).
 
 ## Testes
 
 ```bash
-python -m pytest producao/tests
+python -m pytest producao/tests -n auto
 ```
+
+Sem o `pytest-xdist`, retire `-n auto`: os testes são os mesmos, só que em sequência.
 
 `python -m pytest`, sem caminho, continua rodando só os testes do aplicativo.
 
@@ -92,4 +112,4 @@ O código usa só a biblioteca padrão do Python (PSF). Programas externos, que 
 |---|---|---|
 | ffmpeg e ffprobe | Montar e conferir o MP4 | LGPL 2.1+; os pacotes do Ubuntu e do Debian são compilados como GPL |
 | x264 (dentro do ffmpeg) | Codificar o vídeo | GPL 2+ |
-| pytest | Só nos testes | MIT |
+| pytest e pytest-xdist (com execnet) | Só nos testes | MIT |
