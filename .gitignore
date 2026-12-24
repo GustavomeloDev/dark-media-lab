@@ -14,3 +14,6 @@ logs/*.log
 
 dark_media_lab.egg-info/
 backups/
+
+# Fila de produção: pedidos, áudios, imagens, vídeos e registros
+producao/pedidos/
