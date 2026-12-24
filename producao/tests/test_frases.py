@@ -1,8 +1,13 @@
+import json
 import random
+import subprocess
+import sys
 
 import pytest
 
 from producao.frases import dividir, falada
+
+from .apoio import RAIZ
 
 
 @pytest.mark.parametrize("partes", [
@@ -39,6 +44,20 @@ def test_spoken_text_has_single_spaces():
     assert falada("  Uma\n  frase.\u00a0 ") == "Uma frase."
 
 
-def test_long_text_is_fast():
-    texto = "Dr. " * 60_000
-    assert "".join(dividir(texto)) == texto
+N = 255_000  # perto do limite de 256 KB do pedido
+
+
+@pytest.mark.parametrize("texto,partes", [
+    ("a" + " " * N + "b", 1), ("a" + "." * N + "b", 1), ("a" + "." * N + " B", 2), ("a" + ". " * (N // 2) + "b", 1),
+    (". " * (N // 2) + "b", 1), ("a" + "\n" * N + "b", 2), ("a" + ("\n" + " " * 500) * (N // 501) + "b", 2),
+    ("a." + "”" * N + "b", 1), ("a" + ".”" * (N // 2) + "b", 1), ("Dr. " * (N // 4), 1), ("Oi. " * (N // 4), N // 4),
+    ("1" * N + ". A", 1), ("x? a " * (N // 5), 1),
+], ids=["espaços", "pontos", "pontos e fim", "ponto espaço", "só ponto espaço", "linhas", "linhas e espaços", "aspas",
+        "ponto aspas", "abreviações", "frases", "dígitos", "minúsculas"])
+def test_time_is_linear_near_the_size_limit(texto, partes):
+    # Em outro processo, com tempo máximo: leva centésimos, e uma versão quadrática levaria minutos.
+    codigo = ("import sys, json; from producao.frases import dividir\n"
+              "json.dump(dividir(sys.stdin.buffer.read().decode('utf-8')), sys.stdout)")
+    r = subprocess.run([sys.executable, "-c", codigo], input=texto.encode("utf-8"), capture_output=True, cwd=RAIZ, timeout=5)
+    saida = json.loads(r.stdout)
+    assert "".join(saida) == texto and len(saida) == partes
