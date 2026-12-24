@@ -236,6 +236,12 @@ O modelo está em `docs/exemplo_pacote.json` (os trechos e o link dele são só 
 - Afirmações entram sempre como não verificadas e o roteiro como rascunho.
 - Limites: 2 MB, 30 fontes, 60 afirmações, 30 ganchos e 60 cenas.
 
+### Baixar o pedido de produção
+
+Na tela do roteiro, o bloco **Produção do vídeo** mostra o botão **Baixar pedido de produção** quando o roteiro está aprovado e sem bloqueios. Uma afirmação incluída depois da aprovação bloqueia o pedido até ser verificada. O arquivo `pedido-<id>.json` leva só a identificação do roteiro, a narração, o texto na tela e os prompts de imagem; o formato está em `docs/PEDIDO_PRODUCAO.md`.
+
+O mesmo bloco avisa quando o texto na tela ou o prompt de imagem passa dos limites (título de 30 caracteres, detalhe de 60, prompt de 45 palavras). Os avisos também aparecem na prévia do pacote. Eles nunca impedem aprovar nem baixar, e nada é cortado: roteiros antigos continuam funcionando.
+
 ### Publicar com o calendário
 
 Na tela do item, **Preencher com dados do roteiro** completa só título e legenda vazios e não salva: revise e clique em **Salvar**. O bloco **Pronto para publicar** copia o título, a descrição com hashtags e o comentário fixado, sempre com os textos salvos.
@@ -246,7 +252,7 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 .venv/bin/python -m pytest -q
 ```
 
-608 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+646 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 38 de pedido de produção e limites do vídeo, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 
