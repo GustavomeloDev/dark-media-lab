@@ -31,6 +31,28 @@ A aplicação exige **login** e continua **só local** (sem HTTPS). A redefiniç
 |---|---|---|
 | Pacote JSON | Importação de pauta, fontes, afirmações com trecho, ganchos e roteiro numa só transação, com prompt e prévia; botões de cópia e preenchimento no calendário; atalhos para os ganchos de cada pauta; fatos-chave com tipo e situação da checagem; sem migração | ✅ Implementada — 608 testes |
 
+### Produção de vídeo em fila
+
+A geração roda em sessão na nuvem, numa ferramenta separada (`producao/`) que o aplicativo não importa. A aprovação final é humana e não há publicação automática.
+
+| Entrega | Escopo | Estado |
+|---|---|---|
+| 0 | Medição: 10 min 20 s do comando ao MP4, com voz rápida e imagens em 4 passos; dupla conferência da fala detectou 50 de 50 trocas "sal/sol" | ✅ Concluída |
+| 1 | Pedido de produção no aplicativo e limites nos prompts, com avisos | ✅ Implementada — 646 testes |
+| 2 | Validação do pedido, fila, retomada e comandos, com geradores falsos | Pendente |
+| 3 | Narração e conferência da fala | Pendente |
+| 4 | Imagens, montagem e relatório | Pendente |
+| 5 | Ambiente próprio na nuvem, cache dos modelos e documentação | Pendente |
+
+Requisitos já decididos:
+- **Entrega 2 — reaproveitar pelo conteúdo.** Editar um prompt invalida a aprovação e gera outro pedido. Frases e imagens prontas são identificadas pelo próprio conteúdo e pelas configurações usadas, não pelo código do pedido: trocar uma imagem não refaz a narração.
+- **Entrega 2 — entregar cada MP4 assim que ficar pronto,** sem esperar a fila.
+- **Entrega 3 — desempate da conferência.** A frase "e o sal segue viagem" foi dita certa, mas reprovada nas 4 tentativas (alarme falso confirmado de ouvido). Incluir um desempate e testá-lo com esse caso, sem deixar passar a troca real.
+- **Falha nas 4 tentativas:** o vídeo sai com `-REVISAR` no nome e o relatório indica a frase e o tempo.
+- **Prompt acima do limite do gerador:** dividir em blocos e avisar; nunca cortar em silêncio.
+
+Evolução, fora destas entregas: gráfico comparativo e uso de foto real enviada pelo usuário.
+
 **Por que esta ordem:** sem métricas reais (etapa 4) não há como saber o que funciona; sem dados de concorrência (etapa 2) o score continua majoritariamente julgamento. Publicação automática fica por último porque é a de maior risco e a de menor ganho de tempo.
 
 ## B. Plano de 90 dias da operação

@@ -1,14 +1,16 @@
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain import captions, pipeline
+from app.domain.production import production_warnings
 from app.domain.scripts import PRESETS, check_script, estimate_seconds
 from app.integrations.base import IntegrationError
 from app.integrations.llm import get_provider
 from app.models import Pauta, RunLog, Scene, Script, utcnow
 from app.services.content import SCENE_FIELDS, create_script_from_payload, create_template_script
+from app.services import production
 from app.services.generation import SCRIPT_SCHEMA, SYSTEM_PROMPT, ScriptPayload, manual_prompt, parse_payload, script_prompt
 from app.security import MAX_IMPORT_BYTES
 from app.web.deps import form_data, get_db, get_or_404, get_settings, redirect, render
@@ -106,7 +108,8 @@ def edit_script(sid: int, request: Request, db: Session = Depends(get_db)):
     est = {sc.id: estimate_seconds(sc.narration, wps) for sc in s.scenes}
     return render(request, "script_edit.html", script=s, preset=PRESETS[s.duration_preset], est=est,
                   total_est=sum(est.values()), warnings=check_script(s.scenes, s.duration_preset, wps),
-                  blockers=pipeline.script_approval_blockers(s))
+                  blockers=pipeline.script_approval_blockers(s), order_blockers=production.order_blockers(s),
+                  production_warnings=production_warnings(s.scenes))
 
 
 def _lines(v: str) -> list[str]:
@@ -207,6 +210,22 @@ def delete_script(sid: int, db: Session = Depends(get_db)):
     db.delete(s)
     db.commit()
     return redirect(f"/pautas/{pid}", ok="Roteiro excluído.")
+
+
+@router.get("/scripts/{sid}/pedido.json")
+def production_order(sid: int, db: Session = Depends(get_db)):
+    # Transação de leitura: situação, bloqueios e conteúdo saem do mesmo instante do banco. Sem o
+    # BEGIN, cada SELECT veria um momento diferente e outra gravação poderia entrar no meio.
+    db.connection().exec_driver_sql("BEGIN")
+    try:
+        s = get_or_404(db, Script, sid)
+        if blockers := production.order_blockers(s):
+            return redirect(f"/scripts/{sid}", err="Pedido não gerado. " + " ".join(blockers))
+        body = production.order_bytes(s)
+    finally:
+        db.rollback()  # nada foi gravado; libera a leitura antes de responder
+    return Response(body, media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="pedido-{sid}.json"'})
 
 
 @router.get("/scripts/{sid}/export.srt", response_class=PlainTextResponse)

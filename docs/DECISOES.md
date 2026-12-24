@@ -166,3 +166,12 @@ Os fatos-chave continuam sendo linhas de texto, sem chave estrangeira (evita mig
 
 **2026-12-23 · Prompts mostram tipo e situação de cada fato.**
 Sem isso, tradição, hipótese e itens pendentes chegavam à IA como fatos comuns. O rótulo é calculado na hora e não é gravado em `key_facts`; o esqueleto de roteiro continua usando só o texto do fato.
+
+**2026-12-24 · Pedido de produção exige aprovação e ausência de bloqueios.**
+Incluir uma afirmação depois da aprovação não muda a situação do roteiro; só a situação deixaria sair um texto com afirmação pendente. Situação, bloqueios e conteúdo são lidos numa única transação, porque cada `SELECT` isolado veria um momento diferente do banco.
+
+**2026-12-24 · O código de integridade não é assinatura.**
+Ele detecta arquivo alterado ou incompleto. Provar a aprovação exigiria um segredo guardado nos dois lados, sem ganho real para um único usuário.
+
+**2026-12-24 · Limites do vídeo só avisam.**
+Título de 30 caracteres, detalhe de 60 e prompt de imagem de 45 palavras vêm da medição: o gerador lê até 77 tokens, não entende negação e transformou "warm gold" em pepitas de ouro. Recusar ou cortar inutilizaria roteiros já aprovados ou mudaria o que foi aprovado.

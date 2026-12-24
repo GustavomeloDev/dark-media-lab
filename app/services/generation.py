@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.domain.enums import CLAIM_KINDS
 from app.domain.facts import labeled_facts
+from app.domain.production import DETAIL_MAX, PROMPT_WORDS, TITLE_MAX
 from app.domain.hooks import STRUCTURES
 from app.domain.scripts import PRESETS, word_budget
 
@@ -148,10 +149,16 @@ def hooks_prompt(pauta, n: int = 10) -> str:
 
 
 SCENE_INSTRUCTIONS = (
-    "Para cada cena entregue: narration (texto falado), on_screen_text (curto, legível), retention_reason "
-    "(por que a pessoa continua assistindo neste ponto), visual_description, image_prompt e video_prompt "
-    "(EM INGLÊS, detalhados: assunto, ambiente, iluminação, composição, estilo cinematográfico realista, "
-    "vertical 9:16, consistência de personagens), camera (movimento), sfx, transition, target_seconds.\n")
+    "Para cada cena entregue: narration (texto falado), on_screen_text, retention_reason (por que a pessoa continua "
+    "assistindo neste ponto), visual_description, image_prompt, video_prompt, camera (movimento), sfx, transition, "
+    "target_seconds.\n"
+    f"- on_screen_text: duas linhas, separadas por \\n no JSON. 1ª: título de até {TITLE_MAX} caracteres. 2ª: detalhe de até "
+    f"{DETAIL_MAX} caracteres (número, unidade ou ressalva). Sem emoji.\n"
+    f"- image_prompt: EM INGLÊS, até {PROMPT_WORDS} palavras, começando pelo assunto principal. Uma única cena simples, sem tela "
+    "dividida nem comparação. Descreva só o que deve aparecer: não escreva \"no ...\", \"9:16\", texto dentro da imagem "
+    "nem cor como metáfora ou estilo (\"warm gold\" vira ouro na imagem).\n"
+    "- video_prompt: EM INGLÊS, detalhado: assunto, ambiente, iluminação, composição, estilo cinematográfico realista, "
+    "vertical 9:16, consistência de personagens.\n")
 
 
 def beats_text(preset_key: str, wps: float) -> str:

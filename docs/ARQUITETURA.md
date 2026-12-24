@@ -74,12 +74,13 @@ dark-media-lab/
 │   │   ├── hooks.py         # 10 estruturas de gancho + checagens
 │   │   ├── scripts.py       # presets de duração, batidas, orçamento de palavras
 │   │   ├── captions.py      # SRT
+│   │   ├── production.py    # limites do texto na tela e do prompt de imagem (só avisos)
 │   │   └── pipeline.py      # travas de aprovação
 │   ├── integrations/        # fontes externas, cada uma isolada
 │   │   ├── base.py          # contrato + polite_get (espaçamento e retry)
 │   │   ├── google_trends.py, google_news.py, wikipedia.py
 │   │   └── llm.py           # Claude (opcional)
-│   ├── services/            # orquestração (radar, geração, persistência)
+│   ├── services/            # orquestração (radar, geração, persistência, pedido de produção)
 │   └── web/                 # rotas, templates, CSS/JS
 ├── tests/                   # 82 testes (domínio, integrações simuladas, fluxo web, banco)
 │   └── fixtures/schema_v0_1.sql  # esquema exato da v0.1, para simular bancos existentes
@@ -105,6 +106,7 @@ run_logs                                     (auditoria de coletas e chamadas de
 Regras gravadas no domínio (e testadas):
 - `opportunity`: sem evidência com link → `s_interest = 0` e categoria nunca é EXPLOSIVO/ALTO_POTENCIAL.
 - `script` → `aprovado` exige: ≥1 fonte, todas as afirmações verificadas, classificação de afirmações quando o canal exige (canal Bíblia), nenhuma cena com `[ ]`, título e nome de quem aprova.
+- Pedido de produção exige roteiro `aprovado` **e** nenhum bloqueio de aprovação no momento do download, conferidos na mesma leitura do banco.
 - `claim` factual só é marcada como verificada com fonte vinculada.
 - Editar roteiro aprovado → volta para `revisao`. Editar item aprovado do calendário → volta para `pronto`.
 - `calendar_entry` → `aprovado/publicado` exige roteiro aprovado e título adaptado; `publicado` exige link real.

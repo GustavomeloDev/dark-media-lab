@@ -28,6 +28,14 @@
     {% else %}<div class="okbox small">Nenhum aviso.</div>{% endif %}</div>
 </div>
 
+<div class="card" id="producao" style="margin-top:16px">
+  <div class="spread"><h2>Produção do vídeo</h2>
+    {% if not order_blockers %}<a class="btn primary" href="/scripts/{{ s.id }}/pedido.json" download>Baixar pedido de produção</a>{% endif %}</div>
+  {% if order_blockers %}<p class="muted small">O pedido só pode ser baixado com o roteiro aprovado e sem bloqueios. {{ order_blockers|join(' ') }}</p>
+  {% else %}<p class="muted small">O arquivo usa o que está salvo. Editar o roteiro desfaz a aprovação e exige um pedido novo.</p>{% endif %}
+  {% if production_warnings %}<div class="warnbox small"><b>Avisos para o vídeo (não impedem aprovar nem baixar):</b><ul>{% for w in production_warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+</div>
+
 <form method="post" action="/scripts/{{ s.id }}" style="margin-top:16px">{{ csrf_input(request) }}
 <div class="grid g2">
   <div class="card">
@@ -58,7 +66,7 @@
   </div>
   <div class="grid g2">
     <div><label>Narração</label><textarea name="scene-{{ sc.id }}-narration">{{ sc.narration }}</textarea></div>
-    <div><label>Texto na tela</label><textarea name="scene-{{ sc.id }}-on_screen_text">{{ sc.on_screen_text }}</textarea></div>
+    <div><label>Texto na tela (1ª linha: título; 2ª: detalhe)</label><textarea name="scene-{{ sc.id }}-on_screen_text">{{ sc.on_screen_text }}</textarea></div>
   </div>
   <label>Por que a pessoa continua assistindo aqui?</label><input type="text" name="scene-{{ sc.id }}-retention_reason" value="{{ sc.retention_reason }}">
   <details><summary>Direção visual, prompts e som</summary>

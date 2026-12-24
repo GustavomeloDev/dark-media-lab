@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.enums import CLAIM_KINDS, FORMATS, SOURCE_KINDS
 from app.domain.hooks import STRUCTURES, lint_hook
+from app.domain.production import production_warnings
 from app.domain.scripts import PRESETS, check_script
 from app.models import Channel, Claim, Opportunity, Pauta, Source
 from app.schemas import SourceForm
@@ -343,7 +344,7 @@ def package_warnings(p: Package, wps: float, preset: str = "") -> list[str]:
     if _norm(hook).rstrip(".!?…") not in _norm(p.script.scenes[0].narration):
         out.append("A primeira cena não usa o gancho escolhido.")
     out += [f"Gancho “{h.text}”: {flag}" for h in p.hooks for flag in lint_hook(h.text, h.structure)]
-    return out + check_script(p.script.scenes, p.script.preset, wps)
+    return out + production_warnings(p.script.scenes) + check_script(p.script.scenes, p.script.preset, wps)
 
 
 # ---------------------------------------------------------------- gravação
@@ -394,7 +395,7 @@ def _template(channel_slug: str, preset_key: str) -> str:
         "hooks": [{"text": "...", "structure": "pergunta", "selected": True},
                   {"text": "...", "structure": "contradicao", "selected": False}],
         "script": {"preset": preset_key, "title": "...", "alt_titles": ["..."],
-                   "scenes": [{"beat": "...", "narration": "...", "on_screen_text": "...", "retention_reason": "...",
+                   "scenes": [{"beat": "...", "narration": "...", "on_screen_text": "título\ndetalhe", "retention_reason": "...",
                                "visual_description": "...", "image_prompt": "...", "video_prompt": "...",
                                "camera": "...", "sfx": "...", "transition": "...", "target_seconds": 3}],
                    "cta": "...", "description": "...", "hashtags": ["#..."], "pinned_comment": "...",
