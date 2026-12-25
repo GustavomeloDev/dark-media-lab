@@ -41,7 +41,7 @@ A geração roda em sessão na nuvem, numa ferramenta separada (`producao/`) que
 | 1 | Pedido de produção no aplicativo e limites nos prompts, com avisos | ✅ Implementada — 646 testes |
 | 2 | Validação do pedido, fila, retomada e comandos, com geradores falsos (`producao/README.md`) | ✅ Implementada — 244 testes próprios |
 | 3 | Voz real (Chatterbox, voz Cadu) e dupla conferência da fala, sem internet; números por extenso só na voz; tempos de cada palavra para as legendas (`docs/CONFERENCIA.md`). Vídeo 3: 9 min 49 s, acima da meta de 5 | ✅ Implementada — 409 testes próprios |
-| 4 | Imagens reais (RealVisXL Lightning), montagem no estilo do vídeo 2, folha de cenas e relatório. Vídeo 3 do zero: uns 29 min em processador comum e uns 16 em processador com cálculo em 16 bits; a meta era 15 | ✅ Implementada — 462 testes próprios |
+| 4 | Imagens reais (RealVisXL Lightning), montagem no estilo do vídeo 2, folha de cenas e relatório. Vídeo 3 do zero: uns 29 min em processador comum e uns 16 em processador com cálculo em 16 bits; a meta era 15 | ✅ Implementada — 474 testes próprios; o vídeo 3 foi recusado pelas mãos e bocas deformadas e refeito com o diretor e o revisor de imagens |
 | 5 | Ambiente próprio na nuvem, cache dos modelos e documentação | Pendente |
 
 Requisitos já decididos:

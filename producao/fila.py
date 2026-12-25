@@ -62,6 +62,23 @@ class Escolhas:
         return nova
 
 
+class Direcao:
+    """As imagens escolhidas pelo diretor-visual, pelo prompt do roteiro. O pedido aprovado não muda."""
+
+    def __init__(self, pasta: Pasta, roteiro: int):
+        self.pasta, self.caminho = pasta, pasta.trabalho / "escolhas" / f"direcao-{roteiro}.json"
+        self.cenas = {}
+        if self.caminho.exists() or self.caminho.is_symlink():
+            if (lido := pasta.ler_registro(self.caminho)) is None:
+                raise ErroProducao(f"as escolhas do diretor-visual estão danificadas (trabalho/escolhas/{self.caminho.name}). "
+                                   "Aplique o plano de novo ou apague o arquivo para usar os prompts do roteiro")
+            self.cenas = lido["cenas"]
+
+    def gravar(self, cenas: dict[str, dict]) -> None:
+        self.cenas = {**self.cenas, **cenas}
+        self.pasta.gravar_registro(self.caminho, {"cenas": self.cenas})
+
+
 def imagens_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
     return [(cena.prompt_imagem.strip(), i) for i, cena in enumerate(pedido.cenas) if cena.prompt_imagem.strip()]
 
@@ -191,10 +208,19 @@ class Producao:
 
     # ---- imagens
     def _ilustrar(self, imagens: list[Escolha]) -> dict[int, dict]:
-        tarefas = {}
+        tarefas, direcao = {}, Direcao(self.pasta, self.pedido.id)
         for i in imagens:
-            chave = self._chave("imagem", prompt=i.texto, versao=i.versao)
-            tarefas[i.cena] = {"chave": chave, "prompt": i.texto, "semente": int(chave[:8], 16), "versao": i.versao}
+            escolhida = direcao.cenas.get(i.marca)
+            prompt = escolhida["prompt"] if escolhida else i.texto
+            if escolhida and i.versao == 1:  # depois de um `refazer`, vale o prompt do diretor com outro acaso
+                semente, extra = escolhida["semente"], {"semente": escolhida["semente"]}
+            else:
+                semente, extra = None, {}
+            chave = self._chave("imagem", prompt=prompt, versao=i.versao, **extra)
+            tarefas[i.cena] = {"chave": chave, "prompt": prompt, "versao": i.versao,
+                               "semente": int(chave[:8], 16) if semente is None else semente}
+            if prompt != i.texto:
+                self.rel["avisos"].append(f"Cena {i.cena + 1}: o diretor-visual trocou o prompt de imagem do roteiro por “{prompt}”")
         self._completar("imagem", list(tarefas.values()))
         for i, t in tarefas.items():
             self.rel["avisos"] += [f"Cena {i + 1}: {a}" for a in self.itens.ler("imagem", t["chave"])["info"].get("avisos", [])]

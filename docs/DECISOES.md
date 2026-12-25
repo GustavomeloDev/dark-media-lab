@@ -214,3 +214,9 @@ A versão do diffusers que a voz exige não carrega a receita do SDXL com a vers
 
 **2026-12-25 · Volume em duas passadas.**
 A primeira mede e a segunda aplica o mesmo ganho ao vídeo todo. Numa passada só, o ganho muda durante a fala.
+
+**2026-12-25 · Imagens passam por um diretor e por um revisor independente.**
+O vídeo 3 foi recusado pelo usuário: mãos deformadas junto à boca em três cenas e dentes derretidos em outra, aprovadas por quem as tinha escolhido, olhando miniaturas. Agora são várias opções por cena, reprovação com a imagem ampliada e um segundo agente, que não escolheu, com poder de veto.
+
+**2026-12-25 · 8 passos na imagem final, e não 4.**
+Com a mesma semente a composição é a mesma, mas em 4 passos a pele e os tecidos saem com grão e manchas coloridas. Custa uns 25 s a mais por imagem num processador com cálculo em 16 bits. Os 4 passos ficam para os rascunhos.

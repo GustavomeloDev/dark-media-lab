@@ -1,4 +1,4 @@
-"""Imagens de verdade: RealVisXL V4.0 Lightning em 4 passos, no processador, sem internet.
+"""Imagens de verdade: RealVisXL V4.0 Lightning em 8 passos, no processador, sem internet.
 
 As bibliotecas só são carregadas dentro do processo da etapa. O cálculo é feito aqui, passo a passo: a versão do
 diffusers que a voz exige não consegue carregar a receita pronta do SDXL junto com a do transformers."""
@@ -10,7 +10,7 @@ from pathlib import Path
 from producao import midia
 
 TAMANHO = (768, 1344)  # largura, altura
-PASSOS = 4
+PASSOS = 8  # com 4, pele e tecido saem com grão e manchas
 LIMITE = 75  # tokens por bloco que o leitor de texto aceita, fora os de começo e fim
 
 

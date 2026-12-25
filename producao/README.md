@@ -130,11 +130,28 @@ O relatório em JSON guarda, para cada frase, todas as tentativas com o motivo d
 
 ## Imagens
 
-Uma por cena com prompt, na vertical (768x1344), pelo RealVisXL V4.0 Lightning em 4 passos, sem internet.
+Uma por cena com prompt, na vertical (768x1344), pelo RealVisXL V4.0 Lightning em 8 passos, sem internet. Com 4, a pele e os tecidos saem com grão e manchas.
 
 - **Prompt comprido.** O gerador lê 75 pedaços de palavra por vez, umas 50 palavras em inglês. O que passa disso é lido em mais de uma parte, sem cortar nada, e o relatório avisa: o que vem depois costuma aparecer menos.
 - **Imagem vazia.** Se sair de uma cor só, é feita outra. Se a segunda também sair assim, o pedido falha com a explicação.
 - **O conteúdo quem confere é você**, na folha de cenas. O programa não sabe se a imagem combina com a narração. Para gerar outra, use `refazer --cena N`.
+
+### Diretor e revisor
+
+O prompt do roteiro sozinho dá uma imagem só, com os defeitos que vierem. Para um vídeo de publicar, dois agentes do Claude Code, em [`.claude/agents/`](../.claude/agents), cuidam das imagens:
+
+- **`diretor-visual`** escreve ideias diferentes para cada cena, gera várias opções, amplia cada uma e escolhe. Não pede mãos, multidões nem aparelhos, que o gerador erra.
+- **`revisor-visual`** não participou da escolha e só tem um poder: vetar. Olha cada imagem ampliada e, depois, o MP4.
+
+Eles usam `producao/direcao.py`:
+
+```
+python -m producao.direcao rascunhos plano.json           # 4 passos: só para escolher a composição
+python -m producao.direcao final plano.json               # 8 passos, com ampliação e prévia com o texto
+python -m producao.direcao aplicar plano.json pedido.json # a fila passa a usar as escolhas
+```
+
+O pedido aprovado não é alterado: a troca de prompt fica em `trabalho/escolhas/` e aparece nos avisos do relatório. **A aprovação final continua sendo sua.**
 
 ## Montagem
 
@@ -163,7 +180,7 @@ Medido com o pedido do vídeo 3 (13 frases, 48 s de narração), numa máquina d
 | Montagem | 1 min 18 s | 0,1 GB na etapa principal |
 | **Vídeo do zero, somando as etapas** | **uns 29 min** | |
 
-As imagens dependem do processador que a nuvem entregar. Com cálculo em 16 bits (`amx_bf16` ou `avx512_bf16` em `/proc/cpuinfo`), cada uma levou 41 s, e o vídeo do zero ficaria em uns 16 min (soma das etapas, não medido de uma vez). Sem ele, uns 2 min 30 s. Na primeira vez depois que a nuvem religa a máquina, some uns 5 min para ler o modelo do disco. O programa percebe qual é o caso e usa o cálculo mais rápido para a máquina.
+As imagens dependem do processador que a nuvem entregar. Com cálculo em 16 bits (`amx_bf16` ou `avx512_bf16` em `/proc/cpuinfo`), cada uma levou 41 s em 4 passos; sem ele, uns 2 min 30 s. Os tempos acima também são em 4 passos; com os 8 atuais, cada imagem demora cerca do dobro, e a escolha do diretor (rascunhos e revisão) é tempo à parte. O vídeo inteiro ainda não foi medido assim. Na primeira vez depois que a nuvem religa a máquina, some uns 5 min para ler o modelo do disco. O programa percebe qual é o caso e usa o cálculo mais rápido para a máquina.
 
 O tempo depende de quantas frases são reprovadas. O que limita a voz é a velocidade da memória da máquina; mais processos não ajudam. Não rode outra coisa pesada junto: com um só núcleo ocupado por outro programa, a voz ficou várias vezes mais lenta.
 
