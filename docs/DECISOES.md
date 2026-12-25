@@ -187,3 +187,15 @@ Um arquivo de trava comum ficaria para trás depois de uma queda. Herdada pelas 
 
 **2026-12-24 · Entre pedidos do mesmo roteiro, só a data de aprovação decide qual vale.**
 Dois arquivos na pasta saíam ambos como prontos, sem indicar o atual. O nome não serve (o navegador renomeia) e a data do arquivo muda ao copiar. Sem data ou com empate, a ferramenta avisa em vez de adivinhar, porque escolher errado publicaria um texto antigo.
+
+**2026-12-24 · Só `baixar-modelos` usa a internet.**
+Versão e SHA-256 de cada arquivo estão no repositório. `rodar` confere bibliotecas e modelos antes de começar e, se faltar algo, diz o que fazer. Um download no meio da fila poderia trazer outra versão sem ninguém notar.
+
+**2026-12-24 · Número sem leitura certa vira aviso.**
+O texto por extenso vai só para a voz; legenda e relatório ficam com o original. Um palpite silencioso só seria percebido depois de publicado.
+
+**2026-12-24 · Na conferência, a dúvida reprova.**
+Os dois ouvintes têm que concordar. A palavra ouvida sozinha resolve o alarme falso e também barra a troca que só o Whisper pegava. O custo é tempo: de 10% a 30% das frases certas são geradas de novo.
+
+**2026-12-24 · Tentativas extras: uma e, se preciso, duas.**
+Na entrega 2 eram três de uma vez, para carregar o modelo só uma vez. Medido com a voz real, gerar uma frase custa quase tanto quanto carregá-lo. O máximo continua em quatro.
