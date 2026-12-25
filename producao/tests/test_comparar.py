@@ -41,6 +41,40 @@ def test_every_kind_of_small_swap_is_asked():
     assert ("letra", "riu") not in {(t, x) for t, _, x, _ in trocas(["rio"])}  # soa igual
 
 
+def letras(p):
+    return {x for t, _, x, _ in trocas([p]) if t == "letra"}
+
+
+@pytest.mark.parametrize("palavra, iguais", [
+    ("vírgula", {"vírgola"}), ("século", {"sécolo"}), ("número", {"númeru", "númiro"}), ("época", {"épuca"}),
+    ("difícil", {"difícel"}), ("homem", {"homim"}), ("história", {"histórea"}), ("vírgulas", {"vírgolas"}),
+])
+def test_weak_vowels_after_the_stressed_one_sound_the_same(palavra, iguais):
+    assert not iguais & letras(palavra)
+
+
+@pytest.mark.parametrize("palavra, trocas_ouvidas", [
+    ("sal", {"sol", "sul", "sel"}), ("sol", {"sal", "sul"}), ("avó", {"avô", "avu"}), ("avô", {"avó"}),
+    ("vírgula", {"vurgula", "vérgula", "vírgala", "vírgela", "vírguli", "vírgóla"}),  # tônica, e fraca com outro som
+    ("muito", {"mueto"}), ("herói", {"heróe"}), ("evapora", {"evapura"}), ("boceje", {"boceja", "bocije"}), ("medo", {"mido"}), ("pelo", {"pilo"}),  # tônica sem acento
+    ("energia", {"energea"}), ("segue", {"sigue"}), ("aqui", {"aque"}), ("tatu", {"tato"}),  # tônica no fim
+    ("comeu", {"comiu"}), ("céu", {"céo"}), ("mãe", {"mãi"}), ("sem", {"sim"}), ("assim", {"assem"}),
+    ("coração", {"curação", "caração"}), ("bonito", {"bunito", "boneto"}),  # antes dela, nada muda
+])
+def test_stressed_and_earlier_vowels_are_still_asked(palavra, trocas_ouvidas):
+    if palavra in ("herói", "aqui", "tatu", "comeu", "céu", "mãe"):  # algumas já eram a mesma fala na versão 1
+        trocas_ouvidas = {t for t in trocas_ouvidas if palavras(t) != palavras(palavra)}
+    assert trocas_ouvidas <= letras(palavra)
+
+
+def test_weak_vowel_false_alarm_passes_and_the_word_is_still_checked():
+    """“São 34,4 gramas por litro.” foi reprovada quatro vezes por “vírgola”."""
+    frase = "são trinta e quatro vírgula quatro gramas por litro"
+    assert "vírgola" not in {x for _, _, x, _ in trocas(frase.split())}
+    r = decidir(frase, ouvido(frase, [("letra", 4, "vírgula", "vírgala", -8, [-9, -9])]))
+    assert not r["aprovada"]
+
+
 def test_right_speech_passes():
     r = decidir(FRASE, ouvido(duvidas=[("letra", 2, "sal", "sol", 9.1, None)]))
     assert r == {"aprovada": True, "nota": 9.1, "motivo": ""}

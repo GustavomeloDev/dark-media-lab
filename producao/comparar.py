@@ -34,14 +34,38 @@ _NUMEROS = ("um uma dois duas três quatro cinco seis sete oito nove dez onze do
 _NUMEROS = tuple(tuple(g.split()) for g in _NUMEROS)
 
 
+_FRACAS = {"u": "o", "o": "u", "i": "e", "e": "i"}
+
+
+def _depois_da_tonica(p: str) -> int:
+    """Onde começam as vogais fracas, depois da sílaba com acento. Na dúvida, no fim da palavra: nenhuma é fraca.
+
+    “vírgula”: a partir do “u”. “evapora”: do “a” final. “energia” e “sal”: nenhuma."""
+    grupos = [(m.start(), m.end()) for m in re.finditer(r"[aáàâãeéêiíoóôõuú]+", p)]
+    marcas = [m.start() for m in re.finditer(r"[áéíóúâêô]", p)] or [m.start() for m in re.finditer(r"[ãõ]", p)]
+    if marcas:
+        tonica = marcas[0]
+    elif len(grupos) > 1 and re.search(r"([aeo]s?|[ae]m|ens)$", p):
+        inicio, fim = grupos[-1]
+        if fim - inicio > 1 and not re.search(r"[qg]u[ei]s?$|[qg]u[ei](m|ns)$", p):
+            return len(p)  # “energia”, “rio”: sem acento escrito, a força está neste encontro de vogais
+        tonica = grupos[-2][0]
+    else:
+        return len(p)
+    # Vogal colada na tônica pode ser da mesma sílaba (“céu”): só valem as que vêm depois de uma consoante.
+    return next((fim for inicio, fim in grupos if inicio <= tonica < fim), len(p))
+
+
 def _parecidas(p: str) -> set[str]:
-    saida = set()
+    saida, fracas = set(), _depois_da_tonica(p)
     for i, letra in enumerate(p):
         if any(letra in g for g in _VOGAIS):
             for grupo in _VOGAIS:
                 if letra in grupo:
                     continue
                 for nova in (grupo[:2] if grupo[0] in "eo" else grupo[0]):
+                    if i >= fracas and _FRACAS.get(letra) == nova:
+                        continue  # “vírgula” e “vírgola” soam quase iguais
                     if _final_atono(p[:i] + nova + p[i + 1:]) != _final_atono(p):
                         saida.add(p[:i] + nova + p[i + 1:])
             if letra in "éêóô":  # avó/avô
@@ -69,7 +93,7 @@ def trocas(dito: list[str]) -> list[tuple[str, int, str, list[str]]]:
 
 
 # ---- decisão
-VERSAO = 1  # aumente ao mudar qualquer regra daqui, de leitura.py ou de ouvintes.py: a conferência é refeita
+VERSAO = 2  # aumente ao mudar qualquer regra daqui, de leitura.py ou de ouvintes.py: a conferência é refeita
 # Limites escolhidos só com o conjunto de ajuste e depois medidos em outro: docs/CONFERENCIA.md.
 DESEMPATE_ATE = 14.0  # se o som preferir a troca por mais do que isto, não há dúvida a desempatar
 RECORTE_MINIMO = 5.0  # com a palavra ouvida sozinha, o roteiro tem que ganhar com folga
