@@ -293,7 +293,7 @@ def juntar_som(frases: list[dict], destino: Path) -> tuple[list[list[float]], in
 def _filtro_volume(som: Path) -> str:
     """Duas passadas: a primeira mede, a segunda aplica o mesmo ganho ao vídeo todo, sem estourar."""
     base = f"loudnorm=I={VOLUME}:TP={PICO}:LRA=11"
-    texto = midia.ffmpeg_mensagens("-i", str(som), "-af", f"{base}:print_format=json", "-f", "null", "-")
+    texto = midia.ffmpeg_mensagens("-i", str(som), "-af", f"{base}:print_format=json", "-f", "null", os.devnull)
     if not (achado := re.search(r"\{[^{}]*\}\s*$", texto)):
         raise midia.MidiaInvalida("ffmpeg falhou: não mediu o volume da narração")
     medido = json.loads(achado[0])
