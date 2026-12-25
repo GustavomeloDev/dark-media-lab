@@ -70,13 +70,12 @@ class Ouvintes:
             ultimo = fim
         return saida
 
-    def _sozinha(self, onda, tempo: list[float], palavra: str, troca: str, folga: float) -> float:
-        """A mesma pergunta só com o som da palavra: sem a frase, o ouvinte não completa pelo sentido nem pela vizinha."""
+    def _sozinha(self, onda, tempo: list[float], folga: float):
+        """As chances só com o som da palavra: sem a frase, o ouvinte não completa pelo sentido nem pela vizinha."""
         import torch
         inicio, fim = tempo
         pedaco = onda[int(max(0, inicio - folga) * HZ):int((fim + folga) * HZ)]
-        certa, trocada = self._notas(self._chances(torch.nn.functional.pad(pedaco, (HZ // 4, HZ // 4))), [[palavra], [troca]])
-        return float(certa - trocada)
+        return self._chances(torch.nn.functional.pad(pedaco, (HZ // 4, HZ // 4)))
 
     def _fim(self, onda, inicio: float, fim: float) -> dict:
         """Som alto depois da última palavra (`sobra_s`) ou bem no último instante do áudio (`volume_final`)."""
@@ -101,11 +100,14 @@ class Ouvintes:
         lista = comparar.trocas(dito)
         notas = self._notas(chances, [dito, *(t[3] for t in lista)])
         piores = sorted(((float(notas[0] - n), *t[:3]) for n, t in zip(notas[1:], lista, strict=True)), key=lambda x: x[0])
-        duvidas = []
+        duvidas, sozinhas = [], {}
         for margem, tipo, i, troca in piores[:12] + [p for p in piores[12:60] if p[0] < comparar.QUASE]:
             d = {"tipo": tipo, "posicao": i, "palavra": dito[i], "troca": troca, "margem": round(margem, 2)}
             if comparar.ouvir_sozinha(d):
-                d["recortes"] = [round(self._sozinha(onda, tempos[i], dito[i], troca, f), 2) for f in comparar.FOLGAS]
+                if i not in sozinhas:
+                    sozinhas[i] = [self._sozinha(onda, tempos[i], f) for f in comparar.FOLGAS]
+                pares = [self._notas(s, [[dito[i]], [troca]]) for s in sozinhas[i]]
+                d["recortes"] = [round(float(certa - trocada), 2) for certa, trocada in pares]
             duvidas.append(d)
         return {"ouvido": self._transcrever(onda), "duvidas": duvidas, "tempos": tempos,
                 **self._fim(onda, tempos[0][0], tempos[-1][1])}

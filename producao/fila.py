@@ -10,12 +10,14 @@ from pathlib import Path
 from producao import geradores, relatorio
 from producao.arquivos import ErroProducao, Itens, Pasta, arquivo_comum, sha256_arquivo
 from producao.atual import comparar
-from producao.frases import dividir, falada
+from producao.frases import frases_do_pedido
+from producao.leitura import avisos_de_leitura, falado, tempos_do_original
 from producao.pedido import Pedido, PedidoInvalido, avisos, ler_pedido, listar, nome_legivel, resumo
 from producao.processos import FalhaEtapa, executar
 
-# Uma tentativa para todas as frases; só as reprovadas ganham mais três, de uma vez (carregar o modelo é caro).
-RODADAS = ((1,), (2, 3, 4))
+# Uma tentativa para todas as frases; as reprovadas ganham mais uma e, se preciso, as duas últimas juntas. Com a voz real,
+# gerar uma frase custa quase tanto quanto carregar o modelo: mais três de uma vez dobravam o tempo do vídeo.
+RODADAS = ((1,), (2,), (3, 4))
 PROCESSOS_POR_ETAPA = 2  # se o processo cair, mais uma chance só para o que faltou
 NOMES = {"narracao": "narração", "conferencia": "conferência da fala", "imagem": "imagens", "montagem": "montagem"}
 TIPO = {"narracao": "frase", "conferencia": "conferencia", "imagem": "imagem"}
@@ -60,12 +62,19 @@ class Escolhas:
         return nova
 
 
-def frases_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
-    return [(falada(parte), i) for i, cena in enumerate(pedido.cenas) for parte in dividir(cena.narracao)]
-
-
 def imagens_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
     return [(cena.prompt_imagem.strip(), i) for i, cena in enumerate(pedido.cenas) if cena.prompt_imagem.strip()]
+
+
+def repartir(itens: list[dict], partes: int) -> list[list[dict]]:
+    """Divide os itens entre os processos, equilibrando pelo tamanho do texto. A ordem é mantida em cada parte."""
+    grupos = [[] for _ in range(max(1, min(partes, len(itens))))]
+    tamanhos = [0] * len(grupos)
+    for i in sorted(range(len(itens)), key=lambda i: -len(itens[i].get("texto", ""))):
+        menor = tamanhos.index(min(tamanhos))
+        grupos[menor].append(i)
+        tamanhos[menor] += len(itens[i].get("texto", "")) + 1
+    return [[itens[i] for i in sorted(g)] for g in grupos]
 
 
 class Producao:
@@ -74,31 +83,36 @@ class Producao:
     def __init__(self, pasta: Pasta, trava: int, pedido: Pedido, caminho: Path, conflito: str | None, nome_gerador: str,
                  avisar=print):
         self.pasta, self.trava, self.pedido, self.avisar = pasta, trava, pedido, avisar
-        self.nome_gerador, self.gerador = nome_gerador, geradores.carregar(nome_gerador)
+        self.escolha = geradores.escolher(nome_gerador)
+        self.geradores = {etapa: geradores.carregar(nome) for etapa, nome in self.escolha.items()}
         self.itens = Itens(pasta)
         self.novos: set[str] = set()
         self.etapas: dict[str, dict] = {}
-        self.conflito, self.comando = conflito, relatorio.comando_refazer(pasta.raiz / caminho.name)
-        self.rel = relatorio.novo(pedido, nome_gerador, [*filter(None, [conflito]), self.gerador.AVISO, *avisos(pedido)])
+        gerador = geradores.descrever(self.escolha)
+        self.conflito, self.comando = conflito, relatorio.comando_refazer(pasta.raiz / caminho.name, gerador)
+        self.rel = relatorio.novo(pedido, gerador, [*filter(None, [conflito, geradores.aviso(self.escolha)]),
+                                                    *avisos(pedido), *avisos_de_leitura(pedido)])
 
     # ---- etapas
     def _etapa(self, etapa: str) -> dict:
         return self.etapas.setdefault(etapa, {"nome": NOMES[etapa], "segundos": 0.0, "processos": 0, "novos": 0,
-                                              "reaproveitados": 0, "falhas": []})
+                                              "reaproveitados": 0, "pico_mb": 0, "falhas": []})
 
-    def _processo(self, etapa: str, tarefa: dict, quantos: int) -> None:
+    def _processo(self, etapa: str, tarefas: list[dict], quantos: int) -> None:
+        """Uma tarefa por processo, todos ao mesmo tempo; `quantos` é o maior número de itens em um deles."""
         e = self._etapa(etapa)
-        e["processos"] += 1
-        fixo, por_item = self.gerador.LIMITES[etapa]
-        inicio = time.monotonic()
+        e["processos"] += len(tarefas)
+        fixo, por_item = self.geradores[etapa].LIMITES[etapa]
+        inicio, medida = time.monotonic(), {}
         try:
-            executar(self.pasta, etapa, {**tarefa, "gerador": self.nome_gerador}, fixo + por_item * quantos, self.trava,
-                     self.pasta.logs / f"{self.pedido.nome}-{etapa}.log")
+            executar(self.pasta, etapa, [{**t, "gerador": self.escolha[etapa]} for t in tarefas], fixo + por_item * quantos,
+                     self.trava, self.pasta.logs / f"{self.pedido.nome}-{etapa}.log", medida)
         except FalhaEtapa as erro:
             e["falhas"].append(str(erro))
             raise
         finally:
             e["segundos"] = round(e["segundos"] + time.monotonic() - inicio, 1)
+            e["pico_mb"] = max(e["pico_mb"], round(medida.get("pico_bytes", 0) / 2**20))
 
     def _completar(self, etapa: str, tarefas: list[dict]) -> None:
         """Gera só o que falta. Itens iguais entram uma vez."""
@@ -108,11 +122,13 @@ class Producao:
         if faltam:
             self.avisar(f"  {NOMES[etapa]}: {len(faltam)} a gerar" + (f", {prontos} reaproveitado(s)" if prontos else ""))
         erro = None
-        for _ in range(PROCESSOS_POR_ETAPA):
+        for vez in range(PROCESSOS_POR_ETAPA):
             if not faltam:
                 break
             try:
-                self._processo(etapa, {"itens": list(faltam.values())}, len(faltam))
+                # Se faltou memória com dois ao mesmo tempo, a segunda chance vai com um só.
+                partes = repartir(list(faltam.values()), self.geradores[etapa].processos(etapa) if vez == 0 else 1)
+                self._processo(etapa, [{"itens": p} for p in partes], max(map(len, partes)))
                 erro = "terminou sem entregar todos os itens"
             except FalhaEtapa as e:
                 erro = str(e)
@@ -129,20 +145,22 @@ class Producao:
             self._etapa(etapa)["reaproveitados"] += prontos
 
     def _chave(self, etapa: str, **conteudo) -> str:
-        return resumo({"etapa": etapa, "com": self.gerador.IDENTIDADE[etapa], **conteudo})
+        return resumo({"etapa": etapa, "com": self.geradores[etapa].IDENTIDADE[etapa], **conteudo})
 
     # ---- frases
     def _tomada(self, f: Escolha, tentativa: int) -> dict:
-        chave = self._chave("narracao", texto=f.texto, versao=f.versao, tentativa=tentativa)
-        return {"chave": chave, "texto": f.texto, "semente": int(chave[:8], 16)}
+        dito = falado(f.texto)
+        chave = self._chave("narracao", texto=dito, versao=f.versao, tentativa=tentativa)
+        return {"chave": chave, "texto": dito, "semente": int(chave[:8], 16)}
 
     def _conferida(self, f: Escolha, tentativa: int) -> dict | None:
         """A conferência é ligada ao áudio ouvido: mudar as regras dela não refaz a narração."""
-        chave = self._tomada(f, tentativa)["chave"]
+        tomada = self._tomada(f, tentativa)
+        chave, dito = tomada["chave"], tomada["texto"]
         if (audio := self.itens.ler("frase", chave)) is None:
             return None
-        return {"chave": self._chave("conferencia", audio=audio["sha256"], texto=f.texto), "audio": chave,
-                "sha256": audio["sha256"], "texto": f.texto, "tentativa": tentativa}
+        return {"chave": self._chave("conferencia", audio=audio["sha256"], texto=dito), "audio": chave,
+                "sha256": audio["sha256"], "texto": dito, "tentativa": tentativa}
 
     def _julgar(self, f: Escolha, tentativas) -> list[dict]:
         saida = []
@@ -166,7 +184,8 @@ class Producao:
             if not tomadas:
                 raise ErroProducao(f"narração: a frase {n} ficou sem áudio conferido")
             melhor = max(tomadas, key=lambda t: (t["aprovada"], t["nota"], -t["tentativa"]))
-            saida.append({**melhor, "frase": n, "cena": f.cena, "versao": f.versao, "tentativas": len(tomadas),
+            saida.append({**melhor, "texto": f.texto, "frase": n, "cena": f.cena, "versao": f.versao, "tomadas": tomadas,
+                          "palavras": tempos_do_original(f.texto, melhor["palavras"]),
                           "reaproveitada": not any(t["audio"] in self.novos for t in tomadas)})
         return saida
 
@@ -189,7 +208,7 @@ class Producao:
             imagens = self._ilustrar(escolhas.itens("imagem", imagens_do_pedido(self.pedido)))
             pendente = any(not f["aprovada"] for f in frases)
             nome = self.pedido.nome + ("-REVISAR" if pendente else "")
-            chave = self._chave("montagem", nome=nome, formato=self.gerador.FORMATO,
+            chave = self._chave("montagem", nome=nome, formato=self.geradores["montagem"].FORMATO,
                                 frases=[[f["cena"], f["sha256"], f["texto"]] for f in frases],
                                 cenas=[[imagens[i]["chave"] if i in imagens else None, c.texto_na_tela]
                                        for i, c in enumerate(self.pedido.cenas)])
@@ -236,7 +255,7 @@ class Producao:
         for vez in range(1, PROCESSOS_POR_ETAPA + 1):
             video, resultado = self.pasta.temporario(".mp4"), self.pasta.temporario(".json")
             try:
-                self._processo("montagem", {"plano": plano, "destino": str(video), "resultado": str(resultado)}, len(frases))
+                self._processo("montagem", [{"plano": plano, "destino": str(video), "resultado": str(resultado)}], len(frases))
                 self.etapas["montagem"]["novos"] = 1
                 return video, json.loads(resultado.read_text(encoding="utf-8"))
             except FalhaEtapa as e:

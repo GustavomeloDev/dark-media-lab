@@ -2,6 +2,7 @@
 import json
 import os
 import shlex
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,8 +24,8 @@ def tempo(s: float) -> str:
     return f"{int(s // 60)}:{s % 60:04.1f}".replace(".", ",")
 
 
-def comando_refazer(caminho: Path) -> str:
-    """Pronto para colar no bash, a partir da raiz do repositório."""
+def _colavel(caminho: Path) -> str:
+    """O caminho pronto para o bash, a partir da raiz do repositório se ele estiver lá dentro."""
     try:
         alvo = os.fsencode(caminho.relative_to(RAIZ))
         alvo = b"./" + alvo if alvo.startswith(b"-") else alvo
@@ -35,10 +36,17 @@ def comando_refazer(caminho: Path) -> str:
     except UnicodeDecodeError:
         texto = "\n"
     if texto.isprintable():
-        colavel = shlex.quote(texto)
-    else:  # quebra de linha ou byte fora do UTF-8 no nome: escrito por código, sem mudar o arquivo apontado
-        colavel = "$'" + "".join(chr(b) if 32 <= b < 127 and b not in b"\\'" else f"\\x{b:02x}" for b in alvo) + "'"
-    return f"python -m producao refazer {colavel}"
+        return shlex.quote(texto)
+    # quebra de linha ou byte fora do UTF-8 no nome: escrito por código, sem mudar o arquivo apontado
+    return "$'" + "".join(chr(b) if 32 <= b < 127 and b not in b"\\'" else f"\\x{b:02x}" for b in alvo) + "'"
+
+
+def comando_refazer(caminho: Path, gerador: str = "falso") -> str:
+    """Pronto para colar no bash, a partir da raiz do repositório. Com voz ou conferência reais, repete o gerador
+    (outro trocaria a voz do vídeo inteiro) e usa este mesmo Python, que é o que tem as bibliotecas."""
+    if gerador == "falso":
+        return f"python -m producao refazer {_colavel(caminho)}"
+    return f"{_colavel(Path(sys.executable))} -m producao refazer {_colavel(caminho)} --gerador {gerador}"
 
 
 def novo(pedido: Pedido, gerador: str, avisos: list[str]) -> dict:
@@ -54,13 +62,16 @@ def concluir(rel: dict, nome: str, sha: str, tempos: dict, frases: list, imagens
     rel["video"] = {"arquivo": f"{nome}.mp4", "sha256": sha, "duracao_s": tempos["duracao_s"]}
     for f, (inicio, fim) in zip(frases, tempos["frases"], strict=True):
         linha = {"frase": f["frase"], "cena": f["cena"] + 1, "inicio_s": inicio, "fim_s": fim, "texto": f["texto"],
-                 "versao": f["versao"], "tentativas": f["tentativas"], "tentativa_usada": f["tentativa"],
-                 "aprovada": f["aprovada"], "reaproveitada": f["reaproveitada"]}
+                 "versao": f["versao"], "tentativas": len(f["tomadas"]), "tentativa_usada": f["tentativa"],
+                 "aprovada": f["aprovada"], "reaproveitada": f["reaproveitada"],
+                 "palavras": [[p, round(inicio + a, 2), round(inicio + b, 2)] for p, a, b in f["palavras"]],
+                 "tomadas": [{k: t[k] for k in ("tentativa", "aprovada", "nota", "ouvido", "motivo")} for t in f["tomadas"]]}
         rel["frases"].append(linha)
         if not f["aprovada"]:
             rel["pendencias"].append({"frase": f["frase"], "cena": f["cena"] + 1, "inicio_s": inicio, "fim_s": fim,
                                       "texto": f["texto"], "ouvido": f["ouvido"],
-                                      "motivo": f"reprovada nas {f['tentativas']} tentativas; usada a de melhor nota",
+                                      "motivo": f"reprovada nas {len(f['tomadas'])} tentativas; usada a de melhor nota"
+                                                + (f" ({f['motivo']})" if f["motivo"] else ""),
                                       "refazer": f"{comando} --frase {f['frase']}"})
     for i in range(len(pedido.cenas)):
         img = imagens.get(i)
@@ -104,7 +115,8 @@ def texto(rel: dict) -> str:
         t += ["", "ETAPAS"]
         for e in rel["etapas"]:
             t.append(f"- {e['nome']}: {tempo(e['segundos'])}, {e['novos']} novo(s), {e['reaproveitados']} reaproveitado(s), "
-                     f"{e['processos']} processo(s)")
+                     f"{e['processos']} processo(s)" + (f", memória até {e['pico_mb'] / 1024:.1f} GB".replace(".", ",")
+                                                        if e["pico_mb"] >= 1024 else ""))
             t += [f"    falhou uma vez: {f}" for f in e["falhas"]]
     if rel["frases"]:
         t += ["", "FRASES"]
@@ -113,6 +125,9 @@ def texto(rel: dict) -> str:
             extra += [f"versão {f['versao']}"] if f["versao"] > 1 else []
             extra += ["reaproveitada"] if f["reaproveitada"] else []
             t += [f"{f['frase']:>3}. {tempo(f['inicio_s'])}  cena {f['cena']}  {f['texto']}", f"       {', '.join(extra)}"]
+            if f["tentativas"] > 1:
+                t += [f"       tentativa {k['tentativa']}{' (usada)' if k['tentativa'] == f['tentativa_usada'] else ''}: "
+                      f"{'aprovada' if k['aprovada'] else 'reprovada: ' + (k['motivo'] or 'sem detalhe')}" for k in f["tomadas"]]
         t += ["", "IMAGENS"]
         for c in rel["cenas"]:
             extra = [f"versão {c['versao']}"] if (c["versao"] or 1) > 1 else []

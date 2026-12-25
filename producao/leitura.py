@@ -367,7 +367,7 @@ class _Leitor:
         if not w:
             return 1, ""
         if w.lower() in _ABREVIACOES:
-            fim = "." if w.endswith(".") and i == len(self.p) - 1 else ""
+            fim = "." if w.endswith(".") and i == len(self.p) - 1 and not re.search(r"[.!?…]", p.depois) else ""
             return 1, _ABREVIACOES[w.lower()] + fim
         if w in _SIGLAS:
             return 1, _SIGLAS[w]

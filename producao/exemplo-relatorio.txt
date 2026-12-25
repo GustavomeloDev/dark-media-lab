@@ -1,33 +1,39 @@
 REVISAR: Jonas e a baleia? Não é bem isso
 
 Pedido:   pedido-12 (1).json (roteiro 12, aprovado em 2026-12-24T03:00:00Z)
-Vídeo:    pedido-12-8c916892-REVISAR.mp4, 0:02,9
+Vídeo:    pedido-12-7bc8b8d8-REVISAR.mp4, 0:03,8
 Gerador:  falso
-Execução: 2026-12-24T21:01:06Z a 2026-12-24T21:01:07Z, 0:01,0 no total
+Execução: 2026-12-24T23:26:49Z a 2026-12-24T23:26:51Z, 0:01,7 no total
 
 PENDÊNCIAS: ouça estes trechos antes de publicar
-- Frase 3, de 0:02,0 a 0:02,6: “Jonas embarcou em Jope rumo a Társis.”
-    ouvido: “(simulado) outra coisa” · reprovada nas 4 tentativas; usada a de melhor nota
+- Frase 4, de 0:02,9 a 0:03,5: “Jonas embarcou em Jope rumo a Társis.”
+    ouvido: “(simulado) outra coisa” · reprovada nas 4 tentativas; usada a de melhor nota (reprovação simulada)
     para refazer, na raiz do repositório:
-    python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3
+    python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 4
 
 AVISOS
 - GERADOR FALSO: vídeo de teste, com tons e cores no lugar da voz e das imagens.
 
 ETAPAS
-- narração: 0:00,2, 3 novo(s), 3 reaproveitado(s), 2 processo(s)
+- narração: 0:00,3, 4 novo(s), 3 reaproveitado(s), 4 processo(s)
     falhou uma vez: foi encerrada pelo sistema, provavelmente por falta de memória
-- conferência da fala: 0:00,2, 6 novo(s), 0 reaproveitado(s), 2 processo(s)
+- conferência da fala: 0:00,2, 4 novo(s), 3 reaproveitado(s), 2 processo(s)
 - imagens: 0:00,0, 0 novo(s), 2 reaproveitado(s), 0 processo(s)
-- montagem: 0:00,6, 1 novo(s), 0 reaproveitado(s), 1 processo(s)
+- montagem: 0:01,3, 1 novo(s), 0 reaproveitado(s), 1 processo(s)
 
 FRASES
   1. 0:00,2  cena 1  A Bíblia não diz que foi uma baleia.
        aprovada, 1 tentativa(s), reaproveitada
   2. 0:01,1  cena 1  E quase todo mundo repete isso sem perceber.
        aprovada, 1 tentativa(s), reaproveitada
-  3. 0:02,0  cena 2  Jonas embarcou em Jope rumo a Társis.
+  3. 0:02,0  cena 2  Em Jonas 1:17, é um grande peixe.
+       aprovada, 1 tentativa(s), reaproveitada
+  4. 0:02,9  cena 2  Jonas embarcou em Jope rumo a Társis.
        REVISAR, 4 tentativa(s)
+       tentativa 1: reprovada: reprovação simulada
+       tentativa 2 (usada): reprovada: reprovação simulada
+       tentativa 3: reprovada: reprovação simulada
+       tentativa 4: reprovada: reprovação simulada
 
 IMAGENS
   Cena 1, a partir de 0:00,0: versão 2, reaproveitada

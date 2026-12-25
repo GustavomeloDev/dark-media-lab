@@ -24,6 +24,7 @@ def test_numbers_asked_for_are_read_without_doubt(texto, esperado):
 
 
 @pytest.mark.parametrize("texto, esperado", [
+    ("Foi “aprox.” isso, etc.!", "Foi “aproximadamente” isso, etcétera!"),
     ("1 pessoa e 1 cão", "uma pessoa e um cão"), ("2 vezes", "duas vezes"), ("2 dias", "dois dias"),
     ("200 mil pessoas", "duzentas mil pessoas"), ("2 milhões de pessoas", "dois milhões de pessoas"),
     ("1.000.000 pessoas", "um milhão de pessoas"), ("21 grandes regiões", "vinte e uma grandes regiões"),

@@ -2,13 +2,29 @@
 
 Lê os pedidos baixados do aplicativo e gera um MP4 e um relatório para cada um. É um projeto à parte: o aplicativo não depende daqui, e nada daqui depende dele. O único elo é o contrato em [`docs/PEDIDO_PRODUCAO.md`](../docs/PEDIDO_PRODUCAO.md).
 
-> **Nesta entrega o gerador é falso.** Ele usa tons no lugar da voz e cores no lugar das imagens, para testar a fila. Voz e conferência reais vêm na entrega 3; imagens e montagem reais, na 4.
+> **Voz e conferência já são reais; imagens e montagem ainda não** (entrega 4). Com `--gerador real`, o MP4 tem a narração de verdade sobre cores, sem título nem legenda, e o relatório avisa. Sem essa opção, tudo é falso (tons e cores) e serve só para testar a fila.
 
 ## Instalar (Linux, na sessão da nuvem)
 
 - Python 3.11 ou mais novo, sem pacotes extras.
 - `ffmpeg`, com o `ffprobe`.
 - Para os testes, `pytest` e, para rodá-los em paralelo, `pytest-xdist`.
+
+Isso basta para `validar` e para o gerador falso. A voz e a conferência reais pedem mais: Python 3.12, 4 núcleos, 16 GB de memória, 8 GB livres em disco, as bibliotecas em versão fixa e os modelos.
+
+```bash
+python3.12 -m venv .venv-producao
+```
+
+```bash
+.venv-producao/bin/python -m pip install --no-deps -r producao/requisitos-real.txt
+```
+
+```bash
+.venv-producao/bin/python -m producao baixar-modelos
+```
+
+`baixar-modelos` é o único comando que usa a internet. Traz 6,1 GB em partes de 64 MB, continua de onde parou se for interrompido e confere o SHA-256 de cada arquivo com a lista fixa em [`modelos.json`](modelos.json). Os modelos ficam em `producao/modelos/`, fora do Git, ou na pasta indicada em `DML_MODELOS`.
 
 ## Usar
 
@@ -26,7 +42,14 @@ python -m producao rodar producao/pedidos
 python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3
 ```
 
-- `validar` só confere; não cria nada.
+Com voz e conferência reais, use o Python do ambiente criado acima:
+
+```bash
+.venv-producao/bin/python -m producao rodar producao/pedidos --gerador real
+```
+
+- `validar` só confere; não cria nada. Também mostra o que a voz não vai saber ler.
+- `--gerador` escolhe quem faz cada etapa: `falso` (padrão), `real` (o real onde ele já existe) ou etapa por etapa, como `narracao=real,conferencia=falso`. Com o real, `rodar` confere antes as bibliotecas e os modelos; se faltar algo, explica o que fazer e não começa. Ele nunca baixa nada.
 - `rodar` gera o que falta. Pode ser repetido à vontade: o que está pronto e inteiro é reaproveitado.
 - `refazer` pede outra versão da frase ou da imagem (`--cena N`) e refaz o vídeo. Quando há frase pendente, o relatório traz o comando pronto para copiar e colar na raiz do repositório. Os próximos `rodar` mantêm essa escolha, inclusive em um pedido novo do mesmo roteiro.
 
@@ -70,7 +93,8 @@ As duas pastas criam o próprio `.gitignore`.
 - **Nada pela metade.** Todo arquivo é escrito em `trabalho/tmp` e só então muda de nome. O MP4 passa pelo `ffprobe` antes e é o último a aparecer: quando ele está em `saida/`, o relatório também está.
 - **Reaproveitamento.** Cada frase e imagem é identificada pelo texto, pelas configurações, pela versão do gerador e pela versão pedida com `refazer`. Antes de reaproveitar, o SHA-256 é conferido.
 - **Trava.** É do sistema operacional e some quando os processos acabam, mesmo encerrados à força.
-- **Conferência da fala.** Uma tentativa para todas as frases e mais três para as reprovadas. Se nenhuma passar, vale a de melhor nota e o vídeo sai com `-REVISAR`.
+- **Dois processos ao mesmo tempo.** Na voz e na conferência reais, se houver memória, dois processos dividem as frases. Se um cair, o outro termina o dele, e a segunda chance vai com um só.
+- **Conferência da fala.** Uma tentativa para todas as frases; as reprovadas ganham mais uma e, se preciso, as duas últimas juntas. Se nenhuma das quatro passar, vale a de melhor nota e o vídeo sai com `-REVISAR`.
 
 ## Divisão em frases
 
@@ -82,8 +106,43 @@ Uma frase termina em `.`, `!`, `?` ou `…` (um ou mais, com aspas ou parêntese
 
 Sem espaço depois do sinal não há divisão: “2,5”, “3.000” e “Jonas 1:17” ficam inteiros. Na dúvida, a regra junta em vez de cortar. O tempo é proporcional ao tamanho do texto.
 
+## Como a voz lê números e siglas
+
+Só o que vai para a voz é escrito por extenso. Legenda e relatório ficam com o texto original.
+
+| No texto | A voz diz |
+|---|---|
+| 45 a 60% | quarenta e cinco a sessenta por cento |
+| 21 pessoas · 21 cães | vinte e uma pessoas · vinte e um cães |
+| 2,5 · 3.000 · 2017 | dois vírgula cinco · três mil · dois mil e dezessete |
+| Jonas 1:17 · às 1:17 | Jonas um, dezessete · às uma e dezessete |
+| R$ 2,5 milhões · 37 °C · século XIX | dois vírgula cinco milhões de reais · trinta e sete graus Celsius · século dezenove |
+
+O que não tem leitura certa vira aviso no `validar` e no relatório, com o que a voz disse: sigla desconhecida (“NOAA”), “1:17” sem livro nem “às”, símbolo solto, número cujo gênero não dá para saber. A lista de siglas e palavras conhecidas está em [`leitura.py`](leitura.py).
+
+## Conferência da fala
+
+Dois ouvintes, sem internet: o Whisper escreve as palavras que ouviu, sem nunca receber o roteiro; o wav2vec2 diz se o som combina mais com o roteiro ou com uma troca pequena. A frase só passa se os dois concordarem. As regras, os conjuntos de teste e os resultados estão em [`docs/CONFERENCIA.md`](../docs/CONFERENCIA.md).
+
+O relatório em JSON guarda, para cada frase, todas as tentativas com o motivo da reprovação, e o início e o fim de cada palavra do texto original, para as legendas da entrega 4.
+
+## Tempo e memória com voz e conferência reais
+
+Medido com o pedido do vídeo 3 (13 frases, 48 s de narração), numa máquina da nuvem com 4 núcleos, 16 GB e sem placa de vídeo:
+
+| | Tempo | Memória no pico |
+|---|---|---|
+| Narração: 13 frases e mais 10 tentativas | 6 min 58 s | 6,6 GB |
+| Conferência das 23 | 2 min 42 s | 6,8 GB |
+| Total, com imagens e montagem falsas | 9 min 49 s | |
+
+O tempo depende de quantas frases são reprovadas. O que limita a voz é a velocidade da memória da máquina; mais processos não ajudam. Não rode outra coisa pesada junto: com um só núcleo ocupado por outro programa, a voz ficou várias vezes mais lenta.
+
 ## Limites conhecidos
 
+- A conferência barra erros demais, de propósito: conforme o texto, de 10% a 30% das frases certas ganham outra tentativa.
+- Artigo ou preposição que a voz engole pode passar, se os dois ouvintes acharem que ouviram (“levou o chapéu”).
+- Nomes estrangeiros são lidos como em português e reprovados com mais frequência (“Duke”).
 - `rodar` e `refazer` só funcionam no Linux.
 - Pedidos colocados na pasta durante a execução entram no próximo `rodar`.
 - `trabalho/` só cresce; não há limpeza automática.
@@ -104,12 +163,39 @@ Sem o `pytest-xdist`, retire `-n auto`: os testes são os mesmos, só que em seq
 
 `python -m pytest`, sem caminho, continua rodando só os testes do aplicativo.
 
+Os testes que usam os modelos ficam à parte, em `producao/tests_modelos`, e não entram nos comandos acima. Pedem o ambiente da voz real, com o `pytest` instalado nele:
+
+```bash
+.venv-producao/bin/python -m pytest producao/tests_modelos
+```
+
+`producao/tests_modelos/medir.py` repete a medição da conferência com as mesmas frases e sementes.
+
 ## Licenças
 
-O código usa só a biblioteca padrão do Python (PSF). Programas externos, que não são distribuídos aqui:
+A fila usa só a biblioteca padrão do Python (PSF). Programas, modelos e bibliotecas externos não são distribuídos aqui; do que está no Git, só a [voz de referência](vozes/LEIA.md) vem de fora (CC0).
 
 | Programa | Uso | Licença |
 |---|---|---|
 | ffmpeg e ffprobe | Montar e conferir o MP4 | LGPL 2.1+; os pacotes do Ubuntu e do Debian são compilados como GPL |
 | x264 (dentro do ffmpeg) | Codificar o vídeo | GPL 2+ |
 | pytest e pytest-xdist (com execnet) | Só nos testes | MIT |
+
+Modelos e bibliotecas da voz e da conferência reais, em versão fixa:
+
+| O quê | Uso | Licença |
+|---|---|---|
+| Chatterbox Multilingual (modelo e código) | Voz | MIT |
+| resemble-perth | Marca d'água do áudio, mantida | MIT |
+| s3tokenizer | Voz | Apache 2.0 |
+| Whisper large-v3-turbo (OpenAI), convertido para CTranslate2 | Conferência: palavras | MIT |
+| wav2vec2 XLSR-53 em português | Conferência: som | Apache 2.0 |
+| faster-whisper, ctranslate2 | Rodar o Whisper | MIT |
+| torch, torchaudio | Rodar os modelos | BSD |
+| transformers, diffusers, tokenizers, safetensors, huggingface-hub | Rodar os modelos | Apache 2.0 |
+| soxr | Conversão de áudio | LGPL 2.1+ |
+| certifi, tqdm | Apoio | MPL 2.0 (tqdm, também MIT) |
+| av | Vem com o faster-whisper; traz ffmpeg (LGPL 3) e as bibliotecas x264 e x265 (GPL 2+) | BSD |
+| As outras de `requisitos-real.txt` | Apoio | MIT, BSD, ISC, Apache 2.0, PSF e equivalentes |
+
+O pykakasi (GPL 3), que o Chatterbox pede para japonês, não é instalado nem usado.
