@@ -1,14 +1,16 @@
 """Ferramenta do agente diretor-visual: várias opções por cena, zoom para reprovar defeitos e a versão final.
 
-    python -m producao.direcao rascunhos <plano.json> [--cena N ...] [--sementes 1,2]
+    python -m producao.direcao rascunhos <plano.json> [--cena N ...] [--sementes 1,2]   (padrão: uma)
     python -m producao.direcao final     <plano.json> [--cena N ...]
     python -m producao.direcao zoom      <imagem.png> [...]
     python -m producao.direcao aplicar   <plano.json> <pedido.json>
 
 O plano fica numa pasta só dele, e tudo é gravado ao lado: rascunhos/, finais/ e folhas. Formato:
-    {"cenas": {"1": {"prompts": ["...", "..."], "tela": "Título\\nDetalhe", "escolha": [1, 2]}}}
-`prompts` são ideias diferentes para a cena; `escolha` é [prompt, semente] do rascunho aprovado. A mesma semente dá a
+    {"cenas": {"1": {"prompts": ["...", "..."], "tela": "Título\\nDetalhe", "sementes": [1], "escolha": [2, 1]}}}
+`prompts` são ideias diferentes para a cena, cada uma pintada uma vez; `sementes` com mais números é só para a cena em
+que nenhuma serviu. `escolha` é [prompt, semente] do rascunho aprovado. A mesma semente dá a
 mesma composição em 4 e em 8 passos: o rascunho custa metade do tempo, e o final sai sem o grão dos 4 passos.
+`produzir` faz tudo isto sozinho, a partir do mesmo plano; estes comandos servem para trabalhar uma cena à parte.
 `aplicar` faz a fila usar essas escolhas no próximo `rodar`; o pedido aprovado não muda, e o relatório avisa."""
 import argparse
 import json
@@ -123,7 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         c.add_argument("plano", type=Path)
         c.add_argument("--cena", type=int, action="append")
         if nome == "rascunhos":
-            c.add_argument("--sementes", type=lambda t: [int(x) for x in t.split(",")], default=[1, 2])
+            c.add_argument("--sementes", type=lambda t: [int(x) for x in t.split(",")],
+                           help="padrão: as do plano, ou só a 1")
     sub.add_parser("zoom").add_argument("imagens", nargs="+", type=Path)
     c = sub.add_parser("aplicar")
     c.add_argument("plano", type=Path)
@@ -141,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     raiz = a.plano.resolve().parent
     if a.comando == "rascunhos":
         feitos = {n: [(f"cena {n} · prompt {k} · semente {s}", raiz / "rascunhos" / f"cena{n}-p{k}-s{s}.png", q, s)
-                      for k, q in enumerate(c["prompts"], 1) for s in a.sementes] for n, c in cenas.items()}
+                      for k, q in enumerate(c["prompts"], 1) for s in a.sementes or c.get("sementes") or [1]] for n, c in cenas.items()}
         pintar([(q, s, RASCUNHO, d) for itens in feitos.values() for _, d, q, s in itens])
         for n, itens in feitos.items():
             folha([(r, d) for r, d, *_ in itens], cenas[n].get("tela", ""), raiz / f"rascunhos-cena{n}.jpg")

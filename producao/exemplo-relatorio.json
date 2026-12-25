@@ -10,6 +10,10 @@
   "aprovado_em": "2026-12-24T03:00:00Z",
   "integridade": "sha256:0bf3f42252b1206e8c368aefd4f2e9812f7f3d9f5ab2473b16003ddb6c14c744"
  },
+ "revisao": {
+  "aprovado": false,
+  "exige": false
+ },
  "gerador": "montagem=real",
  "inicio": "2026-12-25T08:49:09Z",
  "fim": "2026-12-25T08:49:17Z",

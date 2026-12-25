@@ -2,6 +2,7 @@
 
 A variável DML_FALSO (JSON) simula problemas; só este gerador a lê:
   {"reprovar": ["texto"], "limites": {"imagem": 2}, "processos": {"narracao": 2},
+   "lento": true, "demora": {"rascunho": 1.5},
    "falhas": [{"etapa": "imagem", "contem": "trecho", "acao": "morrer", "uma_vez": "/caminho/marca"}]}
 """
 import array
@@ -30,10 +31,12 @@ IDENTIDADE = {
     "imagem": {"gerador": "falso", "versao": 1, "tamanho": [90, 160]},
     "montagem": {"gerador": "falso", "versao": 1, "pausa_s": 0.3, "borda_s": 0.2},
 }
+IDENTIDADE["rascunho"] = {**IDENTIDADE["imagem"], "rascunho": True}
 FORMATO = {"largura": 1080, "altura": 1920, "fps": 30}
 _CONFIG = json.loads(os.environ.get("DML_FALSO", "{}"))
+_demora = 0
 # Tempo máximo do processo: (fixo, por item), em segundos.
-LIMITES = {"narracao": (30, 5), "conferencia": (30, 5), "imagem": (30, 5), "montagem": (120, 5)}
+LIMITES = {"narracao": (30, 5), "conferencia": (30, 5), "imagem": (30, 5), "montagem": (120, 5), "rascunho": (30, 5)}
 LIMITES.update({etapa: (s, 0) for etapa, s in _CONFIG.get("limites", {}).items()})
 
 
@@ -67,8 +70,15 @@ def processos(etapa: str) -> int:
     return _CONFIG.get("processos", {}).get(etapa, 1)
 
 
+def rapido() -> bool:
+    """O processador calcula em 16 bits? Sem isso, as imagens demoram várias vezes mais."""
+    return not _CONFIG.get("lento")
+
+
 def preparar(etapa: str, processos: int = 1) -> None:
     """O gerador real carrega aqui o modelo da etapa."""
+    global _demora
+    _demora = _CONFIG.get("demora", {}).get(etapa, 0)
 
 
 def _wav(amostras: array.array, hz: int) -> bytes:
@@ -104,6 +114,7 @@ def conferir(audio: Path, texto: str) -> dict:
 
 def imaginar(prompt: str, semente: int) -> bytes:
     _falha("imagem", prompt)
+    time.sleep(_demora)
     largura, altura = IDENTIDADE["imagem"]["tamanho"]
     linha = b"\0" + (semente % 2**24).to_bytes(3, "big") * largura
 

@@ -1,8 +1,10 @@
 """Processo filho: executa uma etapa. Uso interno: python -m producao.etapa <tarefa.json>"""
 import errno
 import json
+import math
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -14,7 +16,9 @@ from producao.processos import SAIDA_DISCO, SAIDA_MEMORIA, morrer_com_o_pai
 
 def _itens(etapa: str, tarefa: dict, itens: Itens, gerador) -> None:
     """Cada item é guardado assim que fica pronto: uma interrupção perde só o que estava em andamento."""
-    for t in tarefa["itens"]:
+    for n, t in enumerate(tarefa["itens"]):
+        if n and time.time() >= tarefa.get("parar_em", math.inf):
+            return  # acabou o tempo do bloco; o primeiro item sempre é feito, para todo bloco avançar
         if etapa == "narracao":
             dados = gerador.narrar(t["texto"], t["semente"])
             itens.guardar("frase", t["chave"], dados, {"duracao_s": midia.conferir_wav(dados)})
@@ -26,7 +30,7 @@ def _itens(etapa: str, tarefa: dict, itens: Itens, gerador) -> None:
         else:
             dados = gerador.imaginar(t["prompt"], t["semente"])
             midia.conferir_png(dados)
-            itens.guardar("imagem", t["chave"], dados, {"avisos": gerador.avisos_da_imagem(t["prompt"])})
+            itens.guardar("rascunho" if etapa == "rascunho" else "imagem", t["chave"], dados, {"avisos": gerador.avisos_da_imagem(t["prompt"])})
         print(f"{etapa} {t['chave'][:12]} ok", flush=True)
 
 

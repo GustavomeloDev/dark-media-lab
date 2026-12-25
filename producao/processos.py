@@ -7,12 +7,33 @@ import signal
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from producao.arquivos import ErroProducao, Pasta
 
 RAIZ = Path(__file__).resolve().parents[1]
 SAIDA_DISCO, SAIDA_MEMORIA = errno.ENOSPC, errno.ENOMEM
+
+
+class Pausa(Exception):
+    """Acabou o tempo deste bloco. O que ficou pronto está guardado; o próximo bloco continua dali."""
+
+
+@dataclass(frozen=True)
+class Prazo:
+    """Relógio de um bloco: depois de `novo` nada mais começa; em `teto`, o que estiver em andamento é encerrado."""
+    novo: float
+    teto: float
+
+    @classmethod
+    def de(cls, minutos: float) -> "Prazo":
+        # A folga cobre carregar o modelo com o disco frio (até 5 min) e a imagem mais lenta (uns 4 min).
+        agora = time.time()
+        return cls(agora + 60 * max(minutos - 8, minutos * 0.6), agora + 60 * minutos)
+
+    def acabou(self) -> bool:
+        return time.time() >= self.novo
 
 
 class FalhaEtapa(ErroProducao):

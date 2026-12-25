@@ -2,6 +2,7 @@ REVISAR: Jonas e a baleia? Não é bem isso
 
 Pedido:   pedido-12 (1).json (roteiro 12, aprovado em 2026-12-24T03:00:00Z)
 Vídeo:    pedido-12-0bf3f422-REVISAR.mp4, 0:04,6
+Revisão:  NÃO APROVADO, falta o “VÍDEO APROVADO” do revisor-visual para este arquivo
 Folha:    pedido-12-0bf3f422-cenas.jpg, com um quadro de cada cena para conferir as imagens
 Gerador:  montagem=real
 Execução: 2026-12-25T08:49:09Z a 2026-12-25T08:49:17Z, 0:08,0 no total

@@ -129,7 +129,7 @@ class Itens:
     O registro .json é gravado por último: sem ele, ou se o arquivo não bater com o SHA-256 anotado,
     o item não existe e é refeito."""
 
-    EXTENSAO = {"frase": ".wav", "conferencia": None, "imagem": ".png"}
+    EXTENSAO = {"frase": ".wav", "conferencia": None, "rascunho": ".png", "imagem": ".png"}
 
     def __init__(self, pasta: Pasta):
         self.pasta, self.raiz = pasta, pasta.trabalho / "itens"

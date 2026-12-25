@@ -47,7 +47,10 @@ def lisa(imagem) -> bool:
 
 
 def _faz_16_bits() -> bool:
-    """Só alguns processadores calculam direto em 16 bits; nos outros isso é imitado e fica muitas vezes mais lento."""
+    """Só alguns processadores calculam direto em 16 bits; nos outros isso é imitado e fica muitas vezes mais lento.
+    DML_SEM_16_BITS=1 faz de conta que este não calcula, para testar o caso lento."""
+    if os.environ.get("DML_SEM_16_BITS") == "1":
+        return False
     try:
         texto = Path("/proc/cpuinfo").read_text(encoding="ascii", errors="replace")
     except OSError:

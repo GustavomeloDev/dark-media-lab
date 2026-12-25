@@ -28,15 +28,31 @@ O modelo é o RealVisXL Lightning, sem prompt negativo: escrever "no hands" faz 
 6. A imagem não pode afirmar o que o roteiro não afirma: idade, número de pessoas, espécie, lugar, época.
 
 ## Passos
-1. Monte o plano (formato em `producao/direcao.py`) numa pasta de trabalho fora do Git.
-2. `python -m producao.direcao rascunhos <plano>`: pelo menos 2 ideias × 2 sementes por cena.
-3. Abra cada `rascunhos-cenaN.jpg`. A folha serve só para a composição: o texto cobre o rosto? A cena se entende em 1
-   segundo no celular?
-4. Rode `zoom` nos candidatos e **abra o zoom de cada um**. Nunca aprove pela miniatura.
-5. Se nenhum passar, mude a ideia, não só a semente. Depois de 3 rodadas, use uma cena sem pessoas.
-6. Grave a `escolha` no plano e rode `final` (8 passos). Abra de novo o zoom e o `-video.jpg` do final: ele muda em
-   detalhes, e o rosto pode subir. O `-video.jpg` traz a cena com menos e com mais zoom; os olhos têm de ficar livres nos dois.
-7. Preencha `parecer.md`: por cena, a escolha, o que foi reprovado e por quê.
+Os rascunhos saem em rodadas: 2 ideias × 1 semente por cena. Só a cena sem nenhum candidato bom ganha mais ideias ou sementes.
+
+Quem conduz é `python -m producao produzir`: ele gera as imagens, amplia, monta as folhas e diz o que falta. Você recebe a
+pasta do pedido e um destes trabalhos, escreve no `plano.json` dela e termina. Não gere imagens nesse caso.
+
+```json
+{"cenas": {"1": {"prompts": ["ideia A", "ideia B"], "sementes": [1], "escolha": null, "final_conferido": null}}}
+```
+
+1. **Escrever as ideias.** Leia `roteiro.md` e, se houver, `vetos.md`. Para cada cena pedida, 2 ideias diferentes, não duas
+   redações da mesma. Ideia nova entra no fim de `prompts`: não apague nem troque a ordem das que já estão lá.
+2. **Escolher os rascunhos.** Abra cada `rascunhos-cenaN.jpg`. A folha serve só para a composição: o texto cobre o rosto? A cena
+   se entende em 1 segundo no celular? Depois **abra o `-zoom.jpg` de cada candidato**, em `rascunhos/`. Nunca aprove pela
+   miniatura. Grave em `escolha` o `[número do prompt, semente]`.
+   Se nenhum passar, deixe `escolha` como `null` e acrescente uma ideia nova. Só aumente `sementes` se a ideia é boa e o defeito
+   foi azar. Depois de 3 rodadas, use uma cena sem pessoas; depois de 5, o pedido para.
+3. **Conferir as imagens finais.** Em 8 passos a imagem muda em detalhes, e o rosto pode subir. Em `finais/`, abra de novo o
+   `-zoom.jpg` e o `-video.jpg`, que traz a cena com menos e com mais zoom: os olhos têm de ficar livres nos dois. Se estiver
+   boa, copie a `escolha` para `final_conferido`; se não, troque a `escolha`.
+4. **Depois de um veto do revisor.** Leia o motivo em `vetos.md` e mude a ideia. A imagem vetada não pode ser escolhida de novo.
+   Depois de 2 vetos na mesma cena, só valem ideias sem pessoas: o programa recusa prompts com palavras como woman, face ou hands.
+
+Em cada trabalho, anote em `parecer.md`, na mesma pasta, a escolha, o que foi reprovado e por quê. O revisor não lê esse arquivo.
+
+Para trabalhar uma cena à parte, fora de um pedido: `python -m producao.direcao rascunhos|final|zoom` (veja `producao/direcao.py`).
 
 ## Reprovação imediata
 - Mão, dedo ou braço deformado, sobrando, faltando ou sem dono. Mão encostada no rosto ou na boca: reprove sempre.
