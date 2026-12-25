@@ -40,7 +40,7 @@ A geração roda em sessão na nuvem, numa ferramenta separada (`producao/`) que
 | 0 | Medição: 10 min 20 s do comando ao MP4, com voz rápida e imagens em 4 passos; dupla conferência da fala detectou 50 de 50 trocas "sal/sol" | ✅ Concluída |
 | 1 | Pedido de produção no aplicativo e limites nos prompts, com avisos | ✅ Implementada — 646 testes |
 | 2 | Validação do pedido, fila, retomada e comandos, com geradores falsos (`producao/README.md`) | ✅ Implementada — 244 testes próprios |
-| 3 | Voz real (Chatterbox, voz Cadu) e dupla conferência da fala, sem internet; números por extenso só na voz; tempos de cada palavra para as legendas (`docs/CONFERENCIA.md`). Vídeo 3: 9 min 49 s, acima da meta de 5 | ✅ Implementada — 378 testes próprios |
+| 3 | Voz real (Chatterbox, voz Cadu) e dupla conferência da fala, sem internet; números por extenso só na voz; tempos de cada palavra para as legendas (`docs/CONFERENCIA.md`). Vídeo 3: 9 min 49 s, acima da meta de 5 | ✅ Implementada — 409 testes próprios |
 | 4 | Imagens, montagem e relatório | Pendente |
 | 5 | Ambiente próprio na nuvem, cache dos modelos e documentação | Pendente |
 

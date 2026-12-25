@@ -8,13 +8,13 @@
 | Licença | Conjunto de dados da voz: CC0 (domínio público), segundo o cartão da voz |
 | Uso | Referência de timbre para o Chatterbox, na narração |
 
-**Origem.** Foi enviada pelo dono do projeto em 24/12/2026. É a mesma voz usada na narração do vídeo 2, em que o
-script de rascunho a chama de `gratis-piper-cadu.wav`. O cartão da voz no repositório do Piper
-([`pt_BR/cadu/medium/MODEL_CARD`](https://huggingface.co/rhasspy/piper-voices/blob/6f75de497640247e030d7607ac2a5fe335b6f8e9/pt/pt_BR/cadu/medium/MODEL_CARD),
-versão `6f75de49`) informa: dados de [OHF-Voice/voice-datasets](https://github.com/OHF-Voice/voice-datasets), licença
-CC0, ajuste a partir da voz `rdh` (também CC0).
+**Origem.** O WAV foi gerado com o Piper, voz `pt_BR-cadu-medium`, e enviado pelo dono do projeto em 24/12/2026. O dono
+da supervisão conferiu a origem em 25/12/2026: é o mesmo arquivo, com o mesmo SHA-256. O áudio não traz essa informação
+dentro dele; ela vem dessa conferência.
 
-**O que não foi possível conferir.** O arquivo não traz informação de origem dentro dele: a ligação com o Piper vem do
-nome no script do vídeo 2, não de uma verificação do áudio.
+**Licença.** O cartão da voz no repositório do Piper
+([`pt_BR/cadu/medium/MODEL_CARD`](https://huggingface.co/rhasspy/piper-voices/blob/6f75de497640247e030d7607ac2a5fe335b6f8e9/pt/pt_BR/cadu/medium/MODEL_CARD),
+versão `6f75de49`) declara o conjunto de dados, [OHF-Voice/voice-datasets](https://github.com/OHF-Voice/voice-datasets),
+como CC0, com ajuste a partir da voz `rdh` (também CC0).
 
 O programa confere o SHA-256 antes de usar. Trocar a voz muda a identificação de cada frase, e a narração é refeita.
