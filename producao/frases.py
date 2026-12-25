@@ -1,6 +1,8 @@
 """Divisão da narração em frases. A soma das partes é sempre igual ao texto original."""
 import re
 
+from producao.pedido import Pedido
+
 # Fim de frase: . ! ? … (um ou mais), aspas ou parênteses que fecham, e espaço. Assim "2,5", "3.000" e "1:17"
 # nunca são divididos: não há espaço depois do sinal. Linha em branco também separa.
 # Tempo linear: cada sequência de sinais ou de espaços só é tentada a partir do começo dela (?<!) e sem voltar (++).
@@ -53,3 +55,7 @@ def dividir(texto: str) -> list[str]:
 
 def falada(parte: str) -> str:
     return " ".join(parte.split())
+
+
+def frases_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
+    return [(falada(parte), i) for i, cena in enumerate(pedido.cenas) for parte in dividir(cena.narracao)]

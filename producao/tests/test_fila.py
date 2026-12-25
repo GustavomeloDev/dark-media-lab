@@ -255,7 +255,7 @@ def test_folder_stays_locked_while_a_step_is_alive(tmp_path, monkeypatch):
 
     def etapa():
         try:
-            executar_etapa(pasta, "imagem", {"gerador": "falso", "itens": [{"chave": "0" * 64, "prompt": "x", "semente": 1}]},
+            executar_etapa(pasta, "imagem", [{"gerador": "falso", "itens": [{"chave": "0" * 64, "prompt": "x", "semente": 1}]}],
                            3, trava, pasta.logs / "x.log")
         except FalhaEtapa as e:
             erros.append(str(e))

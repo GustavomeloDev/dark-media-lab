@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from producao.arquivos import ErroProducao, Pasta
@@ -34,32 +35,67 @@ def ultima_linha(log: Path) -> str:
         return ""
 
 
-def executar(pasta: Pasta, etapa: str, tarefa: dict, limite_s: float, trava: int, log: Path) -> None:
-    """Devolve sem erro só se o processo terminou bem dentro do tempo."""
-    caminho = pasta.temporario(".tarefa.json")
-    caminho.write_text(json.dumps({**tarefa, "etapa": etapa, "pasta": str(pasta.raiz), "pai": os.getpid()}),
-                       encoding="utf-8")
+def _memoria(pid: int) -> int:
+    """Memória em uso, em bytes, sem contar duas vezes o que é compartilhado."""
+    try:
+        for linha in Path(f"/proc/{pid}/smaps_rollup").read_text(encoding="ascii").splitlines():
+            if linha.startswith("Pss:"):
+                return int(linha.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+def _esperar(processos: list[subprocess.Popen], limite_s: float, medida: dict) -> None:
+    fim = time.monotonic() + limite_s
+    while vivos := [p for p in processos if p.poll() is None]:
+        medida["pico_bytes"] = max(medida.get("pico_bytes", 0), sum(_memoria(p.pid) for p in vivos))
+        resta = fim - time.monotonic()
+        try:
+            vivos[0].wait(timeout=max(0, min(1, resta)))
+        except subprocess.TimeoutExpired:
+            if resta <= 1:
+                raise
+
+
+def executar(pasta: Pasta, etapa: str, tarefas: list[dict], limite_s: float, trava: int, log: Path,
+             medida: dict | None = None) -> None:
+    """Um processo por tarefa, ao mesmo tempo. Devolve sem erro só se todos terminaram bem dentro do tempo.
+
+    Se um cair, os outros vão até o fim: o que eles entregarem não precisa ser refeito."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    p = None
+    caminhos, processos = [], []
     try:
         with open(log, "ab") as saida:
-            # A etapa herda a trava: enquanto ela existir, outro `rodar` não entra na pasta.
-            p = subprocess.Popen([sys.executable, "-m", "producao.etapa", str(caminho)], cwd=RAIZ, stdout=saida,
-                                 stderr=saida, stdin=subprocess.DEVNULL, start_new_session=True, pass_fds=[trava],
-                                 env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
-        codigo = p.wait(timeout=limite_s)
+            for tarefa in tarefas:
+                caminho = pasta.temporario(".tarefa.json")
+                caminhos.append(caminho)
+                caminho.write_text(json.dumps({**tarefa, "etapa": etapa, "pasta": str(pasta.raiz), "pai": os.getpid(),
+                                               "processos": len(tarefas)}), encoding="utf-8")
+                # A etapa herda a trava: enquanto ela existir, outro `rodar` não entra na pasta.
+                processos.append(subprocess.Popen(
+                    [sys.executable, "-m", "producao.etapa", str(caminho)], cwd=RAIZ, stdout=saida, stderr=saida,
+                    stdin=subprocess.DEVNULL, start_new_session=True, pass_fds=[trava],
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}))
+        _esperar(processos, limite_s, {} if medida is None else medida)
     except subprocess.TimeoutExpired:
         raise FalhaEtapa(f"passou do tempo máximo ({limite_s:g} s) e foi encerrada") from None
     finally:
-        if p is not None:
+        for p in processos:
             try:
                 os.killpg(p.pid, signal.SIGKILL)  # inclui o ffmpeg, se houver
             except ProcessLookupError:
                 pass
+        for p in processos:
             p.wait()
-        caminho.unlink(missing_ok=True)
-    if codigo == 0:
-        return
+        for caminho in caminhos:
+            caminho.unlink(missing_ok=True)
+    codigos = [p.returncode for p in processos if p.returncode]
+    if codigos:
+        _explicar(SAIDA_DISCO if SAIDA_DISCO in codigos else codigos[0], log)
+
+
+def _explicar(codigo: int, log: Path) -> None:
     if codigo == SAIDA_DISCO:
         raise FalhaEtapa("o disco está cheio; libere espaço e rode de novo", repetir=False)
     if codigo == SAIDA_MEMORIA:

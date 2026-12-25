@@ -17,3 +17,7 @@ backups/
 
 # Fila de produção: pedidos, áudios, imagens, vídeos e registros
 producao/pedidos/
+
+# Modelos baixados por `python -m producao baixar-modelos` e o ambiente deles
+producao/modelos/
+.venv-producao/

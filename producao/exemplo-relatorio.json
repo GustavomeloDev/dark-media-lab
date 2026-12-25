@@ -8,24 +8,25 @@
   "id": 12,
   "titulo": "Jonas e a baleia? Não é bem isso",
   "aprovado_em": "2026-12-24T03:00:00Z",
-  "integridade": "sha256:8c9168926fe891001567dbb40ef6e8e0f95909f48512db77880ce8ab1d868433"
+  "integridade": "sha256:7bc8b8d8cd1ef1c644a067a46756e955cb2dce6c959dc5f5343a893c503c6397"
  },
  "gerador": "falso",
- "inicio": "2026-12-24T21:01:06Z",
- "fim": "2026-12-24T21:01:07Z",
- "segundos": 1.0,
+ "inicio": "2026-12-24T23:26:49Z",
+ "fim": "2026-12-24T23:26:51Z",
+ "segundos": 1.7,
  "video": {
-  "arquivo": "pedido-12-8c916892-REVISAR.mp4",
-  "sha256": "2249db0bf872077cc217b62ad0b2c065e4d2d0b3d0f1709e9a601ad9f3bd9054",
-  "duracao_s": 2.9
+  "arquivo": "pedido-12-7bc8b8d8-REVISAR.mp4",
+  "sha256": "411a0462a92aecbdda22722e0c7adf2b0201da32637443ce26533bf2a8c397f8",
+  "duracao_s": 3.8
  },
  "etapas": [
   {
    "nome": "narração",
-   "segundos": 0.2,
-   "processos": 2,
-   "novos": 3,
+   "segundos": 0.3,
+   "processos": 4,
+   "novos": 4,
    "reaproveitados": 3,
+   "pico_mb": 5,
    "falhas": [
     "foi encerrada pelo sistema, provavelmente por falta de memória"
    ]
@@ -34,8 +35,9 @@
    "nome": "conferência da fala",
    "segundos": 0.2,
    "processos": 2,
-   "novos": 6,
-   "reaproveitados": 0,
+   "novos": 4,
+   "reaproveitados": 3,
+   "pico_mb": 0,
    "falhas": []
   },
   {
@@ -44,14 +46,16 @@
    "processos": 0,
    "novos": 0,
    "reaproveitados": 2,
+   "pico_mb": 0,
    "falhas": []
   },
   {
    "nome": "montagem",
-   "segundos": 0.6,
+   "segundos": 1.3,
    "processos": 1,
    "novos": 1,
    "reaproveitados": 0,
+   "pico_mb": 13,
    "falhas": []
   }
  ],
@@ -66,7 +70,58 @@
    "tentativas": 1,
    "tentativa_usada": 1,
    "aprovada": true,
-   "reaproveitada": true
+   "reaproveitada": true,
+   "palavras": [
+    [
+     "A",
+     0.2,
+     0.27
+    ],
+    [
+     "Bíblia",
+     0.27,
+     0.34
+    ],
+    [
+     "não",
+     0.34,
+     0.41
+    ],
+    [
+     "diz",
+     0.41,
+     0.48
+    ],
+    [
+     "que",
+     0.48,
+     0.55
+    ],
+    [
+     "foi",
+     0.55,
+     0.62
+    ],
+    [
+     "uma",
+     0.62,
+     0.69
+    ],
+    [
+     "baleia.",
+     0.69,
+     0.76
+    ]
+   ],
+   "tomadas": [
+    {
+     "tentativa": 1,
+     "aprovada": true,
+     "nota": 0.9411764705882353,
+     "ouvido": "A Bíblia não diz que foi uma baleia.",
+     "motivo": ""
+    }
+   ]
   },
   {
    "frase": 2,
@@ -78,19 +133,195 @@
    "tentativas": 1,
    "tentativa_usada": 1,
    "aprovada": true,
-   "reaproveitada": true
+   "reaproveitada": true,
+   "palavras": [
+    [
+     "E",
+     1.06,
+     1.14
+    ],
+    [
+     "quase",
+     1.14,
+     1.22
+    ],
+    [
+     "todo",
+     1.22,
+     1.3
+    ],
+    [
+     "mundo",
+     1.3,
+     1.38
+    ],
+    [
+     "repete",
+     1.38,
+     1.46
+    ],
+    [
+     "isso",
+     1.46,
+     1.54
+    ],
+    [
+     "sem",
+     1.54,
+     1.62
+    ],
+    [
+     "perceber.",
+     1.62,
+     1.7
+    ]
+   ],
+   "tomadas": [
+    {
+     "tentativa": 1,
+     "aprovada": true,
+     "nota": 0.2627450980392157,
+     "ouvido": "E quase todo mundo repete isso sem perceber.",
+     "motivo": ""
+    }
+   ]
   },
   {
    "frase": 3,
    "cena": 2,
    "inicio_s": 2.0,
-   "fim_s": 2.57,
+   "fim_s": 2.62,
+   "texto": "Em Jonas 1:17, é um grande peixe.",
+   "versao": 1,
+   "tentativas": 1,
+   "tentativa_usada": 1,
+   "aprovada": true,
+   "reaproveitada": true,
+   "palavras": [
+    [
+     "Em",
+     2.0,
+     2.08
+    ],
+    [
+     "Jonas",
+     2.08,
+     2.15
+    ],
+    [
+     "1:17,",
+     2.15,
+     2.31
+    ],
+    [
+     "é",
+     2.31,
+     2.39
+    ],
+    [
+     "um",
+     2.39,
+     2.46
+    ],
+    [
+     "grande",
+     2.46,
+     2.54
+    ],
+    [
+     "peixe.",
+     2.54,
+     2.62
+    ]
+   ],
+   "tomadas": [
+    {
+     "tentativa": 1,
+     "aprovada": true,
+     "nota": 0.2980392156862745,
+     "ouvido": "Em Jonas um, dezessete, é um grande peixe.",
+     "motivo": ""
+    }
+   ]
+  },
+  {
+   "frase": 4,
+   "cena": 2,
+   "inicio_s": 2.92,
+   "fim_s": 3.49,
    "texto": "Jonas embarcou em Jope rumo a Társis.",
    "versao": 1,
    "tentativas": 4,
    "tentativa_usada": 2,
    "aprovada": false,
-   "reaproveitada": false
+   "reaproveitada": false,
+   "palavras": [
+    [
+     "Jonas",
+     2.92,
+     3.0
+    ],
+    [
+     "embarcou",
+     3.0,
+     3.08
+    ],
+    [
+     "em",
+     3.08,
+     3.16
+    ],
+    [
+     "Jope",
+     3.16,
+     3.25
+    ],
+    [
+     "rumo",
+     3.25,
+     3.33
+    ],
+    [
+     "a",
+     3.33,
+     3.41
+    ],
+    [
+     "Társis.",
+     3.41,
+     3.49
+    ]
+   ],
+   "tomadas": [
+    {
+     "tentativa": 1,
+     "aprovada": false,
+     "nota": 0.21568627450980393,
+     "ouvido": "(simulado) outra coisa",
+     "motivo": "reprovação simulada"
+    },
+    {
+     "tentativa": 2,
+     "aprovada": false,
+     "nota": 0.6196078431372549,
+     "ouvido": "(simulado) outra coisa",
+     "motivo": "reprovação simulada"
+    },
+    {
+     "tentativa": 3,
+     "aprovada": false,
+     "nota": 0.19607843137254902,
+     "ouvido": "(simulado) outra coisa",
+     "motivo": "reprovação simulada"
+    },
+    {
+     "tentativa": 4,
+     "aprovada": false,
+     "nota": 0.42745098039215684,
+     "ouvido": "(simulado) outra coisa",
+     "motivo": "reprovação simulada"
+    }
+   ]
   }
  ],
  "cenas": [
@@ -111,14 +342,14 @@
  ],
  "pendencias": [
   {
-   "frase": 3,
+   "frase": 4,
    "cena": 2,
-   "inicio_s": 2.0,
-   "fim_s": 2.57,
+   "inicio_s": 2.92,
+   "fim_s": 3.49,
    "texto": "Jonas embarcou em Jope rumo a Társis.",
    "ouvido": "(simulado) outra coisa",
-   "motivo": "reprovada nas 4 tentativas; usada a de melhor nota",
-   "refazer": "python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 3"
+   "motivo": "reprovada nas 4 tentativas; usada a de melhor nota (reprovação simulada)",
+   "refazer": "python -m producao refazer 'producao/pedidos/pedido-12 (1).json' --frase 4"
   }
  ],
  "avisos": [

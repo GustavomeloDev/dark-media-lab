@@ -1,7 +1,7 @@
 """Gerador falso: tons e cores no lugar de voz e imagens, para exercitar a fila sem modelos.
 
 A variável DML_FALSO (JSON) simula problemas; só este gerador a lê:
-  {"reprovar": ["texto"], "limites": {"imagem": 2},
+  {"reprovar": ["texto"], "limites": {"imagem": 2}, "processos": {"narracao": 2},
    "falhas": [{"etapa": "imagem", "contem": "trecho", "acao": "morrer", "uma_vez": "/caminho/marca"}]}
 """
 import array
@@ -58,7 +58,16 @@ def _falha(etapa: str, conteudo: str) -> None:
         raise RuntimeError("falha simulada")
 
 
-def preparar(etapa: str) -> None:
+def verificar(etapas: list[str]) -> None:
+    """O gerador real avisa aqui, antes de começar, se faltar biblioteca ou modelo."""
+
+
+def processos(etapa: str) -> int:
+    """Quantos processos dividem os itens desta etapa ao mesmo tempo."""
+    return _CONFIG.get("processos", {}).get(etapa, 1)
+
+
+def preparar(etapa: str, processos: int = 1) -> None:
     """O gerador real carrega aqui o modelo da etapa."""
 
 
@@ -85,7 +94,12 @@ def conferir(audio: Path, texto: str) -> dict:
     _falha("conferencia", texto)
     aprovada = not any(t in texto for t in _CONFIG.get("reprovar", []))
     nota = hashlib.sha256(audio.read_bytes()).digest()[0] / 255
-    return {"aprovada": aprovada, "nota": nota, "ouvido": texto if aprovada else "(simulado) outra coisa"}
+    n = len(texto.split())
+    with wave.open(str(audio)) as w:
+        passo = w.getnframes() / w.getframerate() / max(n, 1)
+    return {"aprovada": aprovada, "nota": nota, "ouvido": texto if aprovada else "(simulado) outra coisa",
+            "motivo": "" if aprovada else "reprovação simulada",
+            "palavras": [[round(i * passo, 3), round((i + 1) * passo, 3)] for i in range(n)]}
 
 
 def imaginar(prompt: str, semente: int) -> bytes:
@@ -107,6 +121,8 @@ def montar(plano: dict, destino: Path) -> dict:
     som, frases, inicio_cena = array.array("h", bytes(2 * borda)), [], {}
     for f in plano["frases"]:
         with wave.open(f["audio"]) as w:
+            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (hz, 1, 2):
+                raise midia.MidiaInvalida("o áudio de uma frase não está no formato esperado")
             fala = array.array("h", w.readframes(w.getnframes()))
         if sys.byteorder == "big":
             fala.byteswap()
