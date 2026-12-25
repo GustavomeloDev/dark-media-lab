@@ -103,6 +103,21 @@ def test_title_caption_and_warning_never_touch_and_stay_out_of_the_buttons(tela)
     assert acima[3] < legenda[1] - 100 and abaixo is not None
 
 
+@pytest.mark.parametrize("titulo", ["HHHHH", "HHHHHHHHHHHH HHHHHHHHHHHH"])
+def test_texts_are_where_they_were_in_the_approved_video(titulo):
+    """A primeira linha do título em y=300, com uma ou duas linhas; a legenda em 1360 e o aviso logo abaixo, em 1440."""
+    def meio(camada, de, ate):
+        caixa = camada.crop((0, de, m.L, ate)).getbbox()
+        return (caixa[0] + caixa[2]) / 2, de + (caixa[1] + caixa[3]) / 2
+    camada = m.texto_da_cena(titulo, True)[0]
+    tamanho = m.encaixar(titulo, m.FORTE, m.TITULO, 2, m.LARGURA - 16)[1]
+    x, y = meio(camada, 0, round(300 + tamanho * 1.15 / 2))
+    assert (x, y) == (pytest.approx(540, abs=2), pytest.approx(300, abs=6))
+    assert meio(camada, 1200, m.A) == (pytest.approx(540, abs=2), pytest.approx(1440, abs=6))
+    esquerda, topo, direita, baixo = m._camada_legenda("HHHHH")[1]
+    assert ((esquerda + direita) / 2, (topo + baixo) / 2) == (pytest.approx(540, abs=2), pytest.approx(1360, abs=6))
+
+
 def test_title_and_detail_use_the_approved_sizes_and_color():
     limite = m.LARGURA - 16
     assert m.encaixar("Curto", m.FORTE, m.TITULO, 2, limite) == (["Curto"], 92)
@@ -138,10 +153,10 @@ def test_emoji_is_removed_and_reported():
 
 
 def test_ai_warning_is_on_every_generated_scene_and_the_order_cannot_turn_it_off():
-    so_aviso = m.texto_da_cena("", True)[0].crop((0, 1160, m.L, m.A))
+    so_aviso = m.texto_da_cena("", True)[0].crop((0, 1400, m.L, m.A))
     assert so_aviso.getbbox()
     for tela in ("Título\nDetalhe", "Cena ilustrativa criada por IA", "sem aviso", "M" * 40):
-        assert m.texto_da_cena(tela, True)[0].crop((0, 1160, m.L, m.A)).tobytes() == so_aviso.tobytes()
+        assert m.texto_da_cena(tela, True)[0].crop((0, 1400, m.L, m.A)).tobytes() == so_aviso.tobytes()
     assert m.texto_da_cena("", False)[0].getbbox() is None  # cartão: nada foi gerado por IA
 
 
@@ -158,7 +173,7 @@ def test_image_moves_slowly_and_always_fills_the_screen(tmp_path):
     q = m.Quadros(cenas, [0, 20, 300, 1500], [])
     for k in (0, 10, 19, 20, 299, 300, 1499):
         quadro = q.quadro(k)
-        assert quadro.size == (1080, 1920) and min(quadro.crop((0, 1500, m.L, m.A)).convert("L").getextrema()) >= 195  # sem borda
+        assert quadro.size == (1080, 1920) and min(quadro.crop((0, 1700, m.L, m.A)).convert("L").getextrema()) >= 195  # sem borda, abaixo da sombra
     for dura in (20, 280, 1200):  # nunca mais de 2% por segundo
         assert min(m.ZOOM, m.ZOOM_S * dura / m.FPS) / (dura / m.FPS) <= 0.02
 
@@ -253,7 +268,7 @@ def test_caption_is_on_the_screen_only_in_its_time_and_colors_survive(pronto, tm
         return sum(n for n, c in quadro_do_video(video, k, tmp_path / f"{k}.png").crop(faixa).getcolors(2**20) if min(c) > 235)
     com, fim = brancos(round(a * 30) + 3), round(rel["video"]["duracao_s"] * 30) - 2
     assert com > 3000 and brancos(0) < com / 10 and brancos(fim) < com / 10
-    amarelos = quadro_do_video(video, 5, tmp_path / "t.png").crop((X0, m.TOPO, X1, 420)).getcolors(2**20)
+    amarelos = quadro_do_video(video, 5, tmp_path / "t.png").crop((X0, Y0, X1, 420)).getcolors(2**20)
     assert sum(n for n, c in amarelos if all(abs(x - y) <= 12 for x, y in zip(c, m.AMARELO))) > 2000
 
 

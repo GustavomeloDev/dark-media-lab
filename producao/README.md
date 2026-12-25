@@ -143,7 +143,7 @@ Vídeo de 1080x1920, 30 quadros por segundo, no estilo aprovado no vídeo 2.
 - **Título** amarelo, de 92 a 60 px, em até 2 linhas; **detalhe** branco, de 40 a 34 px, em até 2 linhas. O título é a primeira linha do texto na tela; o resto é o detalhe.
 - **Legenda** branca, com até 4 palavras por vez, no tempo de cada palavra e com o texto original do roteiro (“45 a 60%”).
 - **“Cena ilustrativa criada por IA”** em toda cena com imagem. Nada no pedido desliga.
-- **Área livre.** Todo texto fica fora das faixas que o YouTube cobre com botões: 288 px em cima, 672 embaixo e 192 à direita, segundo as [“Universal Video Ad Safe Zones”](https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf). A mesma margem vale à esquerda, para o texto ficar centralizado.
+- **Posição**, a do vídeo 2: primeira linha do título centrada em y=300, com a segunda e o detalhe logo abaixo; legenda em y=1360; aviso de IA em y=1440. À direita ficam 192 px livres para os botões do Shorts, e o mesmo à esquerda, para o texto ficar no centro.
 - **Cena sem prompt** vira um cartão escuro com o texto no meio.
 - **O que não dá para mostrar é avisado.** Emoji sai do texto. Título ou detalhe que não cabe nem no menor tamanho não aparece no vídeo; o relatório diz qual é, para você encurtar.
 - **Som.** Silêncio das pontas aparado, mesma força em cada frase, pausa de 0,45 s (0,35 s depois de pergunta), volume final de −14 LUFS e pico até −1,5 dB.
@@ -163,7 +163,7 @@ Medido com o pedido do vídeo 3 (13 frases, 48 s de narração), numa máquina d
 | Montagem | 1 min 18 s | 0,1 GB na etapa principal |
 | **Vídeo do zero, somando as etapas** | **uns 29 min** | |
 
-As imagens dependem do processador que a nuvem entregar. Com cálculo em 16 bits (`amx_bf16` ou `avx512_bf16` em `/proc/cpuinfo`), cada uma levou uns 35 s, e o vídeo do zero ficaria em uns 15 min. Sem ele, uns 2 min 30 s. O programa percebe qual é o caso e usa o cálculo mais rápido para a máquina.
+As imagens dependem do processador que a nuvem entregar. Com cálculo em 16 bits (`amx_bf16` ou `avx512_bf16` em `/proc/cpuinfo`), cada uma levou 41 s, e o vídeo do zero ficaria em uns 16 min (soma das etapas, não medido de uma vez). Sem ele, uns 2 min 30 s. Na primeira vez depois que a nuvem religa a máquina, some uns 5 min para ler o modelo do disco. O programa percebe qual é o caso e usa o cálculo mais rápido para a máquina.
 
 O tempo depende de quantas frases são reprovadas. O que limita a voz é a velocidade da memória da máquina; mais processos não ajudam. Não rode outra coisa pesada junto: com um só núcleo ocupado por outro programa, a voz ficou várias vezes mais lenta.
 

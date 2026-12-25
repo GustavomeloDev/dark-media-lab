@@ -18,7 +18,7 @@ from producao import midia
 from producao.processos import morrer_com_o_pai
 
 L, A, FPS = 1080, 1920, 30
-VERSAO = 1  # aumente ao mudar o que aparece ou o som: os vídeos são montados de novo, sem refazer voz nem imagem
+VERSAO = 2  # aumente ao mudar o que aparece ou o som: os vídeos são montados de novo, sem refazer voz nem imagem
 FONTES = Path(__file__).resolve().parents[1] / "fontes"
 SHA256 = {"Inter-ExtraBold.otf": "2012ceaf1470372c415f95c00495a1ad1ebdcd1cd6a6225808f011d459a9b12a",
           "Inter-Bold.otf": "00fd6f4691ee8884a33b46bf45851b341927c37c30064f558e1befb242971c49"}
@@ -26,13 +26,14 @@ FORTE, MEDIA = SHA256
 AVISO_IA = "Cena ilustrativa criada por IA"
 AMARELO, BRANCO, PRETO = (255, 214, 64), (255, 255, 255), (0, 0, 0)
 
-# Livre de botões, segundo o YouTube (“Universal Video Ad Safe Zones”, 1080x1920): 288 px em cima, 672 embaixo, 48 à
-# esquerda e 192 à direita. Aqui a margem da direita vale dos dois lados, para o texto ficar no centro da tela.
-ZONA = (192, 288, 888, 1248)
+# Posições do vídeo 2, aprovadas pelo usuário. Todo texto fica dentro de ZONA (esquerda, cima, direita, baixo): os 192 px
+# da direita deixam livre a coluna de botões do Shorts e valem dos dois lados, para o texto ficar no centro da tela.
+ZONA = (192, 240, 888, 1470)
 LARGURA = ZONA[2] - ZONA[0]
 TITULO, DETALHE, LEGENDA, AVISO = (92, 60), (40, 34), (76, 36), 32  # tamanhos (maior, menor)
 CONTORNO = {"titulo": 8, "detalhe": 5, "legenda": 9, "aviso": 4}
-TOPO, MEIO_LEGENDA, MEIO_AVISO = 300, 1110, 1215
+MEIO_TITULO, MEIO_LEGENDA, MEIO_AVISO = 300, 1360, 1440  # do título, o meio da primeira linha; a segunda vem abaixo
+RESPIRO = 16  # entre o título e o detalhe
 CARTAO = (300, 1000)  # sem imagem, título e detalhe ocupam o centro
 
 # O som de narracao-video-3.mp3: pontas aparadas, mesma força em cada frase e a mesma pausa.
@@ -123,8 +124,10 @@ def texto_da_cena(tela: str, com_imagem: bool):
             avisos.append(f"{'título' if papel == 'titulo' else 'detalhe'} não coube em {maximo} linhas, nem no menor "
                           f"tamanho, e não foi mostrado: “{texto}”. Encurte-o no aplicativo.")
     altura = sum(b[-1] for b in blocos)
-    y = TOPO if com_imagem else (CARTAO[0] + CARTAO[1] - altura) / 2
-    for texto, nome, tamanho, cor, contorno, passo in blocos:
+    y = MEIO_TITULO - (blocos[0][-1] / 2 if blocos else 0) if com_imagem else (CARTAO[0] + CARTAO[1] - altura) / 2
+    for i, (texto, nome, tamanho, cor, contorno, passo) in enumerate(blocos):
+        if i and nome != blocos[i - 1][1]:
+            y += RESPIRO
         escrever(desenho, texto, y + passo / 2, nome, tamanho, cor, contorno)
         y += passo
     if com_imagem:  # vale para toda imagem gerada; nada no pedido muda isto
@@ -137,7 +140,7 @@ def _sombra():
     """Escurece de leve atrás do título e da legenda, para o texto ser lido em imagem clara."""
     from PIL import Image
     alfa = Image.new("L", (1, A))
-    alfa.putdata([round(255 * min(0.7, 0.55 * max(0, 1 - y / 720) + 0.28 * max(0, 1 - abs(y - 1140) / 260)))
+    alfa.putdata([round(255 * min(0.7, 0.55 * max(0, 1 - y / 720) + 0.28 * max(0, 1 - abs(y - (MEIO_LEGENDA + MEIO_AVISO) / 2) / 260)))
                   for y in range(A)])
     sombra = Image.new("RGBA", (L, A))
     sombra.putalpha(alfa.resize((L, A)))

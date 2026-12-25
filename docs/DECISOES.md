@@ -200,8 +200,8 @@ Os dois ouvintes têm que concordar. A palavra ouvida sozinha resolve o alarme f
 **2026-12-24 · Tentativas extras: uma e, se preciso, duas.**
 Na entrega 2 eram três de uma vez, para carregar o modelo só uma vez. Medido com a voz real, gerar uma frase custa quase tanto quanto carregá-lo. O máximo continua em quatro.
 
-**2026-12-25 · O texto do vídeo fica só na área que o YouTube declara livre.**
-As medidas são as do documento oficial para vídeo vertical (288 px em cima, 672 embaixo, 192 à direita). Ele é feito para anúncios, o caso com mais botões; por isso sobra espaço embaixo num Short comum. Outras páginas dão números diferentes entre si, sem fonte.
+**2026-12-25 · O texto do vídeo fica nas posições do vídeo 2.**
+Primeira linha do título em y=300, legenda em y=1360 e aviso de IA em y=1440, com 192 px livres à direita para os botões. A primeira montagem seguiu as [“Universal Video Ad Safe Zones”](https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf), que são de anúncios: elas reservam 672 px embaixo, para botões que um Short comum não tem, e empurravam a legenda para o meio da imagem.
 
 **2026-12-25 · Título que não cabe não aparece, e o relatório avisa.**
 Cortar mudaria o sentido de um texto aprovado, e diminuir abaixo de 60 px o deixaria ilegível no celular. Encurtar é decisão de quem escreve.
