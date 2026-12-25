@@ -31,23 +31,41 @@ def conferir_png(dados: bytes) -> None:
         raise MidiaInvalida("o gerador entregou uma imagem vazia ou incompleta")
 
 
-def _rodar(args: list[str]) -> str:
-    r = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, preexec_fn=morrer_com_o_pai)
-    erro = r.stderr.decode("utf-8", "replace").strip()
-    if r.returncode:
+def _conferir(nome: str, codigo: int, stderr: bytes) -> None:
+    erro = stderr.decode("utf-8", "replace").strip()
+    if codigo:
         if os.strerror(errno.ENOSPC) in erro or "No space left on device" in erro:
             raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
-        raise MidiaInvalida(f"{args[0]} falhou: {erro.splitlines()[-1][:200] if erro else f'código {r.returncode}'}")
-    return r.stdout.decode("utf-8", "replace")
+        raise MidiaInvalida(f"{nome} falhou: {erro.splitlines()[-1][:200] if erro else f'código {codigo}'}")
+
+
+def _rodar(args: list[str]) -> subprocess.CompletedProcess:
+    r = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, preexec_fn=morrer_com_o_pai)
+    _conferir(args[0], r.returncode, r.stderr)
+    return r
+
+
+def conferir_saida(nome: str, processo: subprocess.Popen) -> None:
+    """Fecha a entrada de um programa que recebia dados e explica se ele falhou."""
+    try:
+        erro = processo.communicate()[1]
+    except BrokenPipeError:
+        erro = processo.stderr.read()
+    _conferir(nome, processo.wait(), erro)
 
 
 def ffmpeg(*args: str) -> None:
     _rodar(["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error", *args])
 
 
+def ffmpeg_mensagens(*args: str) -> str:
+    """O que o ffmpeg escreve sobre o arquivo, como o volume medido."""
+    return _rodar(["ffmpeg", "-nostdin", "-hide_banner", *args]).stderr.decode("utf-8", "replace")
+
+
 def sondar(video: Path) -> dict:
     return json.loads(_rodar(["ffprobe", "-v", "error", "-count_packets", "-show_streams", "-show_format",
-                              "-of", "json", str(video)]))
+                              "-of", "json", str(video)]).stdout.decode("utf-8", "replace"))
 
 
 def conferir_video(video: Path, largura: int, altura: int, fps: int, quadros: int) -> None:

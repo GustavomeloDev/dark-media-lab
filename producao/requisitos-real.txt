@@ -1,4 +1,4 @@
-# Bibliotecas da voz e da conferência (gerador real). Python 3.12, Linux x86-64, sem placa de vídeo.
+# Bibliotecas do gerador real (voz, conferência, imagem e montagem). Python 3.12, Linux x86-64, sem placa de vídeo.
 #   python3.12 -m venv .venv-producao
 #   .venv-producao/bin/python -m pip install --no-deps -r producao/requisitos-real.txt
 # --no-deps: a lista já está completa. O chatterbox pede também gradio, pykakasi (GPL-3.0) e spacy-pkuseg, que servem à

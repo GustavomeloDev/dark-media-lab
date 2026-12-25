@@ -123,7 +123,7 @@ def test_disk_space_is_checked_first(servidor, tmp_path, monkeypatch):
 
 def test_list_is_pinned():
     dados = modelos.lista()
-    assert {a.modelo for a in dados} == {"chatterbox", "w2v", "whisper"}
+    assert {a.modelo for a in dados} == {"chatterbox", "realvis", "w2v", "whisper"}
     for a in dados:
         assert re.fullmatch(r"[0-9a-f]{64}", a.sha256) and a.tamanho > 0
         assert re.search(r"/resolve/[0-9a-f]{40}/", a.url)

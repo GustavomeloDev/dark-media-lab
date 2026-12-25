@@ -54,17 +54,22 @@ def novo(pedido: Pedido, gerador: str, avisos: list[str]) -> dict:
             "pedido": {"arquivo": pedido.arquivo, "id": pedido.id, "titulo": pedido.titulo,
                        "aprovado_em": pedido.aprovado_em, "integridade": pedido.integridade},
             "gerador": gerador, "inicio": agora(), "fim": None, "segundos": None, "video": None,
-            "etapas": [], "frases": [], "cenas": [], "pendencias": [], "avisos": avisos}
+            "folha": None, "refazer": None, "etapas": [], "frases": [], "cenas": [], "legendas": [], "pendencias": [], "avisos": avisos}
 
 
 def concluir(rel: dict, nome: str, sha: str, tempos: dict, frases: list, imagens: dict, novos: set, pedido: Pedido,
              comando: str) -> None:
     rel["video"] = {"arquivo": f"{nome}.mp4", "sha256": sha, "duracao_s": tempos["duracao_s"]}
-    for f, (inicio, fim) in zip(frases, tempos["frases"], strict=True):
+    rel["refazer"] = comando if "folha" in tempos else None  # só há imagem para julgar na montagem real
+    rel["legendas"] = tempos.get("legendas", [])
+    rel["avisos"] += tempos.get("avisos", [])
+    for f, (inicio, fim, *zero) in zip(frases, tempos["frases"], strict=True):
+        zero = zero[0] if zero else inicio  # onde começaria o áudio, se as pontas não fossem aparadas
+        inicio, fim = round(inicio, 2), round(fim, 2)
         linha = {"frase": f["frase"], "cena": f["cena"] + 1, "inicio_s": inicio, "fim_s": fim, "texto": f["texto"],
                  "versao": f["versao"], "tentativas": len(f["tomadas"]), "tentativa_usada": f["tentativa"],
                  "aprovada": f["aprovada"], "reaproveitada": f["reaproveitada"],
-                 "palavras": [[p, round(inicio + a, 2), round(inicio + b, 2)] for p, a, b in f["palavras"]],
+                 "palavras": [[p, round(zero + a, 2), round(zero + b, 2)] for p, a, b in f["palavras"]],
                  "tomadas": [{k: t[k] for k in ("tentativa", "aprovada", "nota", "ouvido", "motivo")} for t in f["tomadas"]]}
         rel["frases"].append(linha)
         if not f["aprovada"]:
@@ -85,7 +90,7 @@ def concluir(rel: dict, nome: str, sha: str, tempos: dict, frases: list, imagens
 
 def atualizar(rel: dict, arquivo: str, conflito: str | None, comando: str) -> dict:
     """O mesmo relatório, com o que pode ter mudado na pasta desde que o vídeo foi feito."""
-    return {**rel, "pedido": {**rel["pedido"], "arquivo": arquivo},
+    return {**rel, "pedido": {**rel["pedido"], "arquivo": arquivo}, "refazer": rel["refazer"] and comando,
             "avisos": [*filter(None, [conflito]), *(a for a in rel["avisos"] if not a.startswith(CONFLITO))],
             "pendencias": [{**q, "refazer": f"{comando} --frase {q['frase']}"} for q in rel["pendencias"]]}
 
@@ -100,6 +105,8 @@ def texto(rel: dict) -> str:
          f"Pedido:   {p['arquivo']} (roteiro {p['id']}, aprovado em {p['aprovado_em'] or 'data não informada'})"]
     if v:
         t.append(f"Vídeo:    {v['arquivo']}, {tempo(v['duracao_s'])}")
+    if rel["folha"]:
+        t.append(f"Folha:    {rel['folha']['arquivo']}, com um quadro de cada cena para conferir as imagens")
     if rel["erro"]:
         t.append(f"Erro:     {rel['erro']}")
     t += [f"Gerador:  {rel['gerador']}", f"Execução: {rel['inicio']} a {rel['fim']}, {tempo(rel['segundos'])} no total"]
@@ -133,6 +140,9 @@ def texto(rel: dict) -> str:
             extra = [f"versão {c['versao']}"] if (c["versao"] or 1) > 1 else []
             extra += ["reaproveitada" if c["reaproveitada"] else "nova"] if c["imagem"] else ["cartão, sem imagem"]
             t.append(f"  Cena {c['cena']}, a partir de {tempo(c['inicio_s'])}: {', '.join(extra)}")
+        if rel["refazer"] and (com := [c["cena"] for c in rel["cenas"] if c["imagem"]]):
+            t += ["  Não gostou de uma imagem? Para gerar outra, na raiz do repositório, troque o número da cena:",
+                  f"    {rel['refazer']} --cena {com[0]}"]
     return "\n".join(t) + "\n"
 
 

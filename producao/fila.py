@@ -62,6 +62,23 @@ class Escolhas:
         return nova
 
 
+class Direcao:
+    """As imagens escolhidas pelo diretor-visual, pelo prompt do roteiro. O pedido aprovado não muda."""
+
+    def __init__(self, pasta: Pasta, roteiro: int):
+        self.pasta, self.caminho = pasta, pasta.trabalho / "escolhas" / f"direcao-{roteiro}.json"
+        self.cenas = {}
+        if self.caminho.exists() or self.caminho.is_symlink():
+            if (lido := pasta.ler_registro(self.caminho)) is None:
+                raise ErroProducao(f"as escolhas do diretor-visual estão danificadas (trabalho/escolhas/{self.caminho.name}). "
+                                   "Aplique o plano de novo ou apague o arquivo para usar os prompts do roteiro")
+            self.cenas = lido["cenas"]
+
+    def gravar(self, cenas: dict[str, dict]) -> None:
+        self.cenas = {**self.cenas, **cenas}
+        self.pasta.gravar_registro(self.caminho, {"cenas": self.cenas})
+
+
 def imagens_do_pedido(pedido: Pedido) -> list[tuple[str, int]]:
     return [(cena.prompt_imagem.strip(), i) for i, cena in enumerate(pedido.cenas) if cena.prompt_imagem.strip()]
 
@@ -191,11 +208,22 @@ class Producao:
 
     # ---- imagens
     def _ilustrar(self, imagens: list[Escolha]) -> dict[int, dict]:
-        tarefas = {}
+        tarefas, direcao = {}, Direcao(self.pasta, self.pedido.id)
         for i in imagens:
-            chave = self._chave("imagem", prompt=i.texto, versao=i.versao)
-            tarefas[i.cena] = {"chave": chave, "prompt": i.texto, "semente": int(chave[:8], 16), "versao": i.versao}
+            escolhida = direcao.cenas.get(i.marca)
+            prompt = escolhida["prompt"] if escolhida else i.texto
+            if escolhida and i.versao == 1:  # depois de um `refazer`, vale o prompt do diretor com outro acaso
+                semente, extra = escolhida["semente"], {"semente": escolhida["semente"]}
+            else:
+                semente, extra = None, {}
+            chave = self._chave("imagem", prompt=prompt, versao=i.versao, **extra)
+            tarefas[i.cena] = {"chave": chave, "prompt": prompt, "versao": i.versao,
+                               "semente": int(chave[:8], 16) if semente is None else semente}
+            if prompt != i.texto:
+                self.rel["avisos"].append(f"Cena {i.cena + 1}: o diretor-visual trocou o prompt de imagem do roteiro por “{prompt}”")
         self._completar("imagem", list(tarefas.values()))
+        for i, t in tarefas.items():
+            self.rel["avisos"] += [f"Cena {i + 1}: {a}" for a in self.itens.ler("imagem", t["chave"])["info"].get("avisos", [])]
         return tarefas
 
     # ---- tudo
@@ -209,7 +237,7 @@ class Producao:
             pendente = any(not f["aprovada"] for f in frases)
             nome = self.pedido.nome + ("-REVISAR" if pendente else "")
             chave = self._chave("montagem", nome=nome, formato=self.geradores["montagem"].FORMATO,
-                                frases=[[f["cena"], f["sha256"], f["texto"]] for f in frases],
+                                frases=[[f["cena"], f["sha256"], f["texto"], f["palavras"]] for f in frases],
                                 cenas=[[imagens[i]["chave"] if i in imagens else None, c.texto_na_tela]
                                        for i, c in enumerate(self.pedido.cenas)])
             if pronto := self._ja_publicado(chave, nome):
@@ -226,6 +254,9 @@ class Producao:
     def _registro(self) -> Path:
         return self.pasta.trabalho / "videos" / f"{self.pedido.nome}.json"
 
+    def _folha(self) -> Path:
+        return self.pasta.saida / f"{self.pedido.nome}-cenas.jpg"
+
     def _outro(self, nome: str) -> str:
         return self.pedido.nome + ("" if nome.endswith("-REVISAR") else "-REVISAR")
 
@@ -238,6 +269,8 @@ class Producao:
         rel = relatorio.ler(self.pasta, self.pedido.nome)
         if rel is None or (rel.get("video") or {}).get("sha256") != registro["sha256"]:
             return None
+        if rel["folha"] and (not arquivo_comum(self._folha()) or sha256_arquivo(self._folha()) != rel["folha"]["sha256"]):
+            return None
         (self.pasta.saida / f"{self._outro(nome)}.mp4").unlink(missing_ok=True)
         self.avisar("  já estava pronto; nada foi refeito")
         # O vídeo é o mesmo, mas o arquivo pode ter mudado de nome, ou um pedido concorrente surgido ou sumido.
@@ -247,7 +280,8 @@ class Producao:
         return atual
 
     def _montar(self, frases: list[dict], imagens: dict[int, dict]) -> tuple[Path, dict]:
-        plano = {"frases": [{"cena": f["cena"], "texto": f["texto"], "audio": str(self.itens.arquivo("frase", f["audio"]))}
+        plano = {"frases": [{"cena": f["cena"], "texto": f["texto"], "audio": str(self.itens.arquivo("frase", f["audio"])),
+                             "palavras": f["palavras"]}
                             for f in frases],
                  "cenas": [{"imagem": str(self.itens.arquivo("imagem", imagens[i]["chave"])) if i in imagens else None,
                             "tela": c.texto_na_tela} for i, c in enumerate(self.pedido.cenas)]}
@@ -270,11 +304,16 @@ class Producao:
         sha, saida = sha256_arquivo(video), self.pasta.saida
         relatorio.concluir(self.rel, nome, sha, tempos, frases, imagens, self.novos, self.pedido, self.comando)
         self._tempos(inicio)
-        # O vídeo é o último a aparecer: quando ele está na pasta, o relatório dele também está.
+        # O vídeo é o último a aparecer: quando ele está na pasta, a folha de cenas e o relatório dele também estão.
+        if folha := tempos.get("folha"):
+            self.rel["folha"] = {"arquivo": self._folha().name, "sha256": sha256_arquivo(Path(folha))}
+            self.pasta.publicar(Path(folha), self._folha())
         relatorio.gravar(self.pasta, self.pedido.nome, self.rel)
         self.pasta.publicar(video, saida / f"{nome}.mp4")
         self.pasta.gravar_registro(self._registro(), {"chave": chave, "sha256": sha})
         (saida / f"{self._outro(nome)}.mp4").unlink(missing_ok=True)  # versão anterior com o outro nome
+        if not folha:
+            self._folha().unlink(missing_ok=True)
         return self.rel
 
     def _tempos(self, inicio: float) -> None:

@@ -113,8 +113,14 @@ def imaginar(prompt: str, semente: int) -> bytes:
             + bloco(b"IDAT", zlib.compress(linha * altura)) + bloco(b"IEND", b""))
 
 
+def avisos_da_imagem(prompt: str) -> list[str]:
+    """O que o usuário precisa saber sobre como o prompt foi lido."""
+    return []
+
+
 def montar(plano: dict, destino: Path) -> dict:
-    """Grava o MP4 em `destino` e devolve os tempos de cada frase e cena."""
+    """Grava o MP4 em `destino` e devolve os tempos de cada frase e cena. O gerador real devolve também avisos,
+    legendas e a folha de cenas."""
     _falha("montagem", json.dumps(plano, ensure_ascii=False))
     hz, fps = IDENTIDADE["narracao"]["hz"], FORMATO["fps"]
     pausa, borda = (int(IDENTIDADE["montagem"][k] * hz) for k in ("pausa_s", "borda_s"))

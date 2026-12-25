@@ -1,4 +1,4 @@
-"""Voz e conferência de verdade, no próprio computador, sem internet. Imagem e montagem ainda não existem aqui.
+"""Voz, conferência, imagem e montagem de verdade, no próprio computador, sem internet.
 
 As bibliotecas (requisitos-real.txt) só são carregadas dentro do processo da etapa: a fila não depende delas."""
 import hashlib
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from producao import comparar, modelos
 from producao.arquivos import ErroProducao, sha256_arquivo
+from producao.geradores import imagens, montagem
 
 VOZ = Path(__file__).resolve().parents[1] / "vozes" / "cadu.wav"
 VOZ_SHA256 = "ca893a464ebb3a14f0cb7b9413fa333be19ee349b6b57740c9edfafbeea45e69"
@@ -16,7 +17,8 @@ HZ = 24000
 # A configuração de narracao-rapida.mp3, escolhida de ouvido na entrega 0.
 _VOZ = {"exagero": 0.5, "cfg": 0.5, "temperatura": 0.8, "passos": 6, "referencia_s": 5}
 # Por processo, com folga. Medido: uma voz, 4,3 GB; duas, 6,8 GB (dividem parte dos pesos); um conferente, 4 GB.
-MEMORIA = {"narracao": 5 * 2**30, "conferencia": 5 * 2**30}
+MEMORIA = {"narracao": 5 * 2**30, "conferencia": 5 * 2**30, "imagem": 8 * 2**30}
+FORMATO = {"largura": montagem.L, "altura": montagem.A, "fps": montagem.FPS}
 
 
 def _versao(*pastas: str) -> str:
@@ -27,15 +29,27 @@ def _versao(*pastas: str) -> str:
 IDENTIDADE = {
     "narracao": {"gerador": "chatterbox", "versao": 1, "modelo": _versao("chatterbox"), "voz": VOZ_SHA256[:16], **_VOZ},
     "conferencia": {"gerador": "whisper+wav2vec2", "versao": comparar.VERSAO, "modelo": _versao("whisper", "w2v")},
+    "imagem": {"gerador": "realvisxl-lightning", "versao": 1, "modelo": _versao("realvis"), "passos": imagens.PASSOS,
+               "tamanho": list(imagens.TAMANHO)},
+    "montagem": {"gerador": "pillow+ffmpeg", "versao": montagem.VERSAO, "fontes": [s[:16] for s in montagem.SHA256.values()]},
 }
 # Tempo máximo do processo: (fixo, por item), em segundos. Medido em 4 núcleos, com dois processos: carregar leva de 15 a
-# 40 s; narrar uma frase, até 40 s; conferir, até 15 s. A folga é de umas 3 vezes, porque a máquina da nuvem varia.
-LIMITES = {"narracao": (180, 60), "conferencia": (180, 30)}
+# 40 s; narrar uma frase, até 40 s; conferir, até 15 s; uma imagem, de 35 a 140 s, conforme o processador. A folga é de umas 3 vezes, porque a máquina da nuvem varia.
+LIMITES = {"narracao": (180, 60), "conferencia": (180, 30), "imagem": (240, 400), "montagem": (180, 30)}
 _modelo = None
 
 
 def verificar(etapas: list[str]) -> None:
-    modelos.verificar()
+    if set(etapas) - {"montagem"}:
+        modelos.verificar()
+    if "montagem" in etapas:
+        if ruins := modelos.bibliotecas_erradas("pillow"):
+            raise ErroProducao(f"falta a biblioteca da montagem, ou a versão é outra: {ruins[0]}.\n"
+                               "Instale com `python -m pip install --no-deps -r producao/requisitos-real.txt`")
+        for nome, sha in montagem.SHA256.items():
+            fonte = montagem.FONTES / nome
+            if not fonte.is_file() or sha256_arquivo(fonte) != sha:
+                raise ErroProducao(f"a fonte producao/fontes/{nome} falta ou foi alterada; recupere-a do Git")
     if "narracao" in etapas and (not VOZ.is_file() or sha256_arquivo(VOZ) != VOZ_SHA256):
         raise ErroProducao("a voz de referência (producao/vozes/cadu.wav) falta ou foi alterada; recupere-a do Git")
 
@@ -48,7 +62,9 @@ def _memoria_livre() -> int:
 
 
 def processos(etapa: str) -> int:
-    """Dois ao mesmo tempo, se couberem, com metade dos núcleos cada."""
+    """Voz e conferência: dois ao mesmo tempo, se couberem, com metade dos núcleos cada. As etapas nunca se cruzam."""
+    if etapa in ("imagem", "montagem"):
+        return 1  # um só já usa todos os núcleos
     return max(1, min(2, (os.cpu_count() or 1) // 2, int(_memoria_livre() // MEMORIA[etapa])))
 
 
@@ -71,10 +87,15 @@ def _carregar_voz(pasta: Path):
 def preparar(etapa: str, processos: int = 1) -> None:
     global _modelo
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", TQDM_DISABLE="1")
+    if etapa == "montagem":
+        return
     pasta, threads = modelos.pasta_padrao(), max(1, (os.cpu_count() or 1) // processos)
     if etapa == "conferencia":
         from producao.geradores.ouvintes import Ouvintes
         _modelo = Ouvintes(pasta, threads)
+        return
+    if etapa == "imagem":
+        _modelo = imagens.Pintor(pasta / "realvis")
         return
     import torch
     torch.set_num_threads(threads)
@@ -102,3 +123,14 @@ def conferir(audio: Path, texto: str) -> dict:
     ouvido = _modelo.ouvir(audio, texto)
     print(json.dumps({"audio": audio.stem[:12], "texto": texto, **ouvido}, ensure_ascii=False), flush=True)
     return {**comparar.decidir(texto, ouvido), "ouvido": ouvido["ouvido"], "palavras": ouvido["tempos"]}
+
+
+def imaginar(prompt: str, semente: int) -> bytes:
+    return imagens.png(_modelo.pintar, prompt, semente)
+
+
+def avisos_da_imagem(prompt: str) -> list[str]:
+    return imagens.aviso_de_blocos(_modelo.partes(prompt))
+
+
+montar = montagem.montar

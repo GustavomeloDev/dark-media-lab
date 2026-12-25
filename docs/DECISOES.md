@@ -199,3 +199,24 @@ Os dois ouvintes têm que concordar. A palavra ouvida sozinha resolve o alarme f
 
 **2026-12-24 · Tentativas extras: uma e, se preciso, duas.**
 Na entrega 2 eram três de uma vez, para carregar o modelo só uma vez. Medido com a voz real, gerar uma frase custa quase tanto quanto carregá-lo. O máximo continua em quatro.
+
+**2026-12-25 · O texto do vídeo fica nas posições do vídeo 2.**
+Primeira linha do título em y=300, legenda em y=1360 e aviso de IA em y=1440, com 192 px livres à direita para os botões. A primeira montagem seguiu as [“Universal Video Ad Safe Zones”](https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf), que são de anúncios: elas reservam 672 px embaixo, para botões que um Short comum não tem, e empurravam a legenda para o meio da imagem.
+
+**2026-12-25 · Título que não cabe não aparece, e o relatório avisa.**
+Cortar mudaria o sentido de um texto aprovado, e diminuir abaixo de 60 px o deixaria ilegível no celular. Encurtar é decisão de quem escreve.
+
+**2026-12-25 · O aviso de imagem criada por IA depende só de haver imagem gerada.**
+Não existe campo no pedido nem opção no comando para desligá-lo.
+
+**2026-12-25 · Imagem gerada passo a passo, sem a receita pronta do diffusers.**
+A versão do diffusers que a voz exige não carrega a receita do SDXL com a versão do transformers que ela também exige. Usar só as peças evita um segundo ambiente de 1 GB e versões diferentes das mesmas bibliotecas.
+
+**2026-12-25 · Volume em duas passadas.**
+A primeira mede e a segunda aplica o mesmo ganho ao vídeo todo. Numa passada só, o ganho muda durante a fala.
+
+**2026-12-25 · Imagens passam por um diretor e por um revisor independente.**
+O vídeo 3 foi recusado pelo usuário: mãos deformadas junto à boca em três cenas e dentes derretidos em outra, aprovadas por quem as tinha escolhido, olhando miniaturas. Agora são várias opções por cena, reprovação com a imagem ampliada e um segundo agente, que não escolheu, com poder de veto.
+
+**2026-12-25 · 8 passos na imagem final, e não 4.**
+Com a mesma semente a composição é a mesma, mas em 4 passos a pele e os tecidos saem com grão e manchas coloridas. Custa uns 25 s a mais por imagem num processador com cálculo em 16 bits. Os 4 passos ficam para os rascunhos.

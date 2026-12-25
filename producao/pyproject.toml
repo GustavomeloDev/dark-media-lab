@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 dependencies = []  # só a biblioteca padrão; o ffmpeg é instalado no sistema
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-xdist>=3"]  # xdist: só para rodar os testes em paralelo
+dev = ["pytest>=8", "pytest-xdist>=3", "pillow==12.3.0"]  # xdist: testes em paralelo; pillow: a montagem
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
