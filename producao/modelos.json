@@ -86,6 +86,100 @@
      "sha256": "66b0813833e1536fb028f675e10ceda8254e6ee400d8cfd48359f39982190696"
     }
    ]
+  },
+  {
+   "pasta": "realvis",
+   "uso": "imagem",
+   "repositorio": "SG161222/RealVisXL_V4.0_Lightning",
+   "versao": "39b41eff57c9d10c62119590901d6771863b426d",
+   "licenca": "CreativeML Open RAIL++-M",
+   "arquivos": [
+    {
+     "nome": "scheduler/scheduler_config.json",
+     "tamanho": 474,
+     "sha256": "c0c64091062ec4ed3c1b6091394cc78d8d43e8d0f21d9211649bab29431ea87d"
+    },
+    {
+     "nome": "text_encoder/config.json",
+     "tamanho": 560,
+     "sha256": "32d8cadf544d77c231efa1381145ac7e8f4cc88f581455c3c5f6369364474c83"
+    },
+    {
+     "nome": "text_encoder/model.fp16.safetensors",
+     "tamanho": 246144864,
+     "sha256": "b8c4cd0739a90317ea0570dbd8f0350cea87a33203840d04f68a1263538276a2"
+    },
+    {
+     "nome": "text_encoder_2/config.json",
+     "tamanho": 570,
+     "sha256": "79b0f15ad762cf9c2992d50f9679d08c6cb477a50c88d41e216fc2d886e37abb"
+    },
+    {
+     "nome": "text_encoder_2/model.fp16.safetensors",
+     "tamanho": 1389382880,
+     "sha256": "fcb64ecaa90b3e0cb6000d8216abda745e397aaeb689ad27221af2bce9ba1ab9"
+    },
+    {
+     "nome": "tokenizer/merges.txt",
+     "tamanho": 524619,
+     "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"
+    },
+    {
+     "nome": "tokenizer/special_tokens_map.json",
+     "tamanho": 472,
+     "sha256": "c4864a9376a8401918425bed71fc14fc0e81f9b59ec45c1cf96cccb2df508eac"
+    },
+    {
+     "nome": "tokenizer/tokenizer_config.json",
+     "tamanho": 737,
+     "sha256": "19d7b034cb0cc3ce9766c2231373ab8aa8991fc72e2c8f76558bfaae3de0d563"
+    },
+    {
+     "nome": "tokenizer/vocab.json",
+     "tamanho": 1059962,
+     "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    },
+    {
+     "nome": "tokenizer_2/merges.txt",
+     "tamanho": 524619,
+     "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"
+    },
+    {
+     "nome": "tokenizer_2/special_tokens_map.json",
+     "tamanho": 460,
+     "sha256": "f118ab3a983206e4f32583448de6bd6aae4ee21869135cef1f5848a753cdaab6"
+    },
+    {
+     "nome": "tokenizer_2/tokenizer_config.json",
+     "tamanho": 725,
+     "sha256": "c9d23941f76a41cbd50eda9290f57be7828f0a7a677939e9ef181f7e12bd1bdf"
+    },
+    {
+     "nome": "tokenizer_2/vocab.json",
+     "tamanho": 1059962,
+     "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"
+    },
+    {
+     "nome": "unet/config.json",
+     "tamanho": 1675,
+     "sha256": "37784f07a6e69c4f0bcc0cca5009d766f905fdcaaaeeae71a88a4cd336248dc5"
+    },
+    {
+     "nome": "unet/diffusion_pytorch_model.fp16.safetensors",
+     "tamanho": 5135149760,
+     "sha256": "60dc0584cc8f5ab352174db0d50f855e6d362932f87679d61834ce3442d101f0"
+    },
+    {
+     "nome": "vae/config.json",
+     "tamanho": 602,
+     "sha256": "dc6c597ac41c1c84537fb1924b85078f92ac13f00da3e7a22ae981ba8a81b88c"
+    },
+    {
+     "nome": "vae/diffusion_pytorch_model.fp16.safetensors",
+     "tamanho": 167335342,
+     "sha256": "6353737672c94b96174cb590f711eac6edf2fcce5b6e91aa9d73c5adc589ee48"
+    }
+   ]
   }
  ]
 }

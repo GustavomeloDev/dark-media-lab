@@ -26,7 +26,7 @@ def _itens(etapa: str, tarefa: dict, itens: Itens, gerador) -> None:
         else:
             dados = gerador.imaginar(t["prompt"], t["semente"])
             midia.conferir_png(dados)
-            itens.guardar("imagem", t["chave"], dados)
+            itens.guardar("imagem", t["chave"], dados, {"avisos": gerador.avisos_da_imagem(t["prompt"])})
         print(f"{etapa} {t['chave'][:12]} ok", flush=True)
 
 

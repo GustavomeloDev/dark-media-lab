@@ -2,7 +2,7 @@
 import importlib
 
 ETAPAS = ("narracao", "conferencia", "imagem", "montagem")
-DISPONIVEIS = {"falso": ETAPAS, "real": ("narracao", "conferencia")}
+DISPONIVEIS = ("falso", "real")
 
 
 def carregar(nome: str):
@@ -12,17 +12,15 @@ def carregar(nome: str):
 
 
 def escolher(texto: str) -> dict[str, str]:
-    """O gerador de cada etapa. “real” usa o real onde ele já existe e o falso no resto; também dá para escolher
-    etapa por etapa: “narracao=real,conferencia=real”."""
+    """O gerador de cada etapa: um só para todas ou etapa por etapa, como “narracao=real,conferencia=real”. O que
+    não for citado fica com o falso."""
     if texto in DISPONIVEIS:
-        return {e: texto if e in DISPONIVEIS[texto] else "falso" for e in ETAPAS}
+        return dict.fromkeys(ETAPAS, texto)
     escolha = dict.fromkeys(ETAPAS, "falso")
     for parte in texto.split(","):
         etapa, _, nome = parte.partition("=")
         if etapa not in ETAPAS or nome not in DISPONIVEIS:
             raise ValueError(f"gerador inválido: “{parte}”. Use falso, real ou etapa=gerador ({', '.join(ETAPAS)})")
-        if etapa not in DISPONIVEIS[nome]:
-            raise ValueError(f"ainda não existe gerador {nome} para {etapa}")
         escolha[etapa] = nome
     return escolha
 
@@ -41,7 +39,7 @@ def aviso(escolha: dict[str, str]) -> str | None:
         return carregar("falso").AVISO
     nomes = {"narracao": "voz (tons no lugar da fala)", "conferencia": "conferência (não ouviu nada)",
              "imagem": "imagens (cores no lugar das cenas)", "montagem": "montagem (sem título nem legenda)"}
-    return f"AINDA FALSO neste vídeo: {', '.join(nomes[e] for e in falsas)}. Não é para publicar." if falsas else None
+    return f"FALSO neste vídeo: {', '.join(nomes[e] for e in falsas)}. Não é para publicar." if falsas else None
 
 
 def verificar(escolha: dict[str, str]) -> None:

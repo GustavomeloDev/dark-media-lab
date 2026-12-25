@@ -73,12 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m producao", epilog=(
         "Códigos de saída: 0 tudo pronto; 1 algum pedido inválido ou com falha; 2 comando errado; "
         "3 tudo gerado, mas há vídeo -REVISAR; 4 já há um comando em andamento na pasta; 130 interrompido."))
-    ajuda = ("falso (padrão): só testa a fila; real: voz e conferência de verdade, imagens e montagem ainda falsas; "
-             "ou por etapa: narracao=real,conferencia=real")
+    ajuda = ("falso (padrão): só testa a fila; real: voz, conferência, imagens e montagem de verdade; "
+             "ou por etapa, como montagem=real")
     sub = p.add_subparsers(dest="comando", required=True, metavar="comando")
     c = sub.add_parser("validar", help="confere pedidos sem gerar nada")
     c.add_argument("alvos", nargs="+", type=Path, metavar="arquivo-ou-pasta")
-    sub.add_parser("baixar-modelos", help="baixa os modelos de voz e de conferência (6,1 GB); só este comando usa a internet")
+    sub.add_parser("baixar-modelos", help="baixa os modelos de voz, conferência e imagem (13 GB); só este comando usa a internet")
     c = sub.add_parser("rodar", help="gera os vídeos de todos os pedidos da pasta")
     c.add_argument("pasta", type=Path)
     c.add_argument("--gerador", type=_gerador, default="falso", metavar="G", help=ajuda)

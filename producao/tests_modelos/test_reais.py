@@ -1,4 +1,5 @@
-"""Voz e conferência de verdade. Fora da suíte automática: precisa das bibliotecas e dos modelos, e leva uns 3 minutos.
+"""Voz, conferência e imagem de verdade. Fora da suíte automática: precisa das bibliotecas e dos modelos, e leva de 5 a 10
+minutos, conforme o processador.
 
     .venv-producao/bin/python -m pip install pytest
     .venv-producao/bin/python -m pytest producao/tests_modelos -s"""
@@ -65,3 +66,19 @@ def test_audio_keeps_the_watermark(ouvidas):
     for *_, audio in ouvidas:
         onda, hz = librosa.load(io.BytesIO(audio.read_bytes()), sr=None)
         assert perth.PerthImplicitWatermarker().get_watermark(onda, sample_rate=hz) == 1.0
+
+
+def test_image_is_vertical_repeatable_and_reads_a_long_prompt_whole(monkeypatch):
+    def proibido(*_a, **_k):
+        raise AssertionError("tentou usar a internet")
+    monkeypatch.setattr(socket.socket, "connect", proibido)
+    from PIL import Image
+    real._modelo = None  # voz e imagem nunca ficam juntas na memória
+    real.preparar("imagem")
+    comprido = ("realistic photograph of an old wooden pier on a calm lake at dawn, soft mist over the water, " * 5
+                + "a bright red rowing boat in the foreground")
+    assert real.avisos_da_imagem("a calm sea") == [] and "2 partes" in real.avisos_da_imagem(comprido)[0]
+    dados = real.imaginar(comprido, 7)
+    imagem = Image.open(io.BytesIO(dados))
+    assert imagem.size == (768, 1344) and imagem.mode == "RGB" and not real.imagens.lisa(imagem)
+    assert real.imaginar(comprido, 7) == dados

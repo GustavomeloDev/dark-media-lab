@@ -1,4 +1,4 @@
-"""Modelos de voz e de conferência: versão fixa, SHA-256 conferido, download em partes e retomável.
+"""Modelos de voz, de conferência e de imagem: versão fixa, SHA-256 conferido, download em partes e retomável.
 
 Só `python -m producao baixar-modelos` usa a internet. `rodar` apenas confere se está tudo na pasta."""
 import hashlib
@@ -46,7 +46,7 @@ def lista() -> list[Arquivo]:
                     a["tamanho"], a["sha256"]) for m in dados["modelos"] for a in m["arquivos"]]
 
 
-# ---- registro do que já foi conferido: ler 6 GB a cada `rodar` seria caro
+# ---- registro do que já foi conferido: ler 13 GB a cada `rodar` seria caro
 def _marca(caminho: Path) -> list[int]:
     s = os.lstat(caminho)
     return [s.st_size, s.st_mtime_ns]
@@ -160,10 +160,11 @@ def baixar(pasta: Path, avisar=print) -> None:
 
 
 # ---- o que falta para rodar
-def bibliotecas_erradas() -> list[str]:
+def bibliotecas_erradas(*so: str) -> list[str]:
+    """Todas as da lista, ou só as citadas."""
     ruins = []
     for linha in REQUISITOS.read_text(encoding="utf-8").splitlines():
-        if m := re.match(r"([\w.-]+)==([^\s;]+)", linha):
+        if (m := re.match(r"([\w.-]+)==([^\s;]+)", linha)) and (not so or m[1] in so):
             try:
                 instalada = metadata.version(m[1])
             except metadata.PackageNotFoundError:
@@ -177,7 +178,7 @@ def verificar(pasta: Path | None = None) -> None:
     """Não usa a internet. Explica o que fazer se faltar algo."""
     if ruins := bibliotecas_erradas():
         nomes = ", ".join(ruins[:4]) + (f" e mais {len(ruins) - 4}" if len(ruins) > 4 else "")
-        raise ErroProducao(f"faltam bibliotecas da voz e da conferência, ou a versão é outra: {nomes}.\n"
+        raise ErroProducao(f"faltam bibliotecas do gerador real, ou a versão é outra: {nomes}.\n"
                            "Instale com `python -m pip install --no-deps -r producao/requisitos-real.txt`")
     pasta = pasta or pasta_padrao()
     conferidos = _conferidos(pasta)

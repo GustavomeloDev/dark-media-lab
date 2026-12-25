@@ -11,24 +11,24 @@ from producao.pedido import ler_pedido
 
 from .apoio import executar, gravar, novo_pedido, relatorio, videos
 
-SO_REAL = {"narracao": "real", "conferencia": "real", "imagem": "falso", "montagem": "falso"}
+FALA_REAL = {"narracao": "real", "conferencia": "real", "imagem": "falso", "montagem": "falso"}
 
 
 def test_generator_is_chosen_step_by_step():
-    assert geradores.escolher("real") == SO_REAL
-    assert geradores.escolher("conferencia=real,narracao=real") == SO_REAL
+    assert set(geradores.escolher("real").values()) == {"real"}
+    assert geradores.escolher("conferencia=real,narracao=real") == FALA_REAL
     assert set(geradores.escolher("falso").values()) == {"falso"}
-    for texto in ("falso", "real", "narracao=real"):
+    for texto in ("falso", "real", "narracao=real", "imagem=real,montagem=real"):
         assert geradores.descrever(geradores.escolher(texto)) == texto
-    for ruim in ("", "outro", "voz=real", "narracao=outro", "narracao", "imagem=real", "real,falso"):
+    for ruim in ("", "outro", "voz=real", "narracao=outro", "narracao", "imagem=", "real,falso"):
         with pytest.raises(ValueError):
             geradores.escolher(ruim)
 
 
 def test_unavailable_generator_is_a_usage_error(tmp_path):
     gravar(tmp_path, novo_pedido())
-    codigo, saida = executar("rodar", tmp_path, "--gerador", "imagem=real")
-    assert codigo == 2 and "ainda não existe gerador real para imagem" in saida
+    codigo, saida = executar("rodar", tmp_path, "--gerador", "imagem=outro")
+    assert codigo == 2 and "gerador inválido" in saida
 
 
 def test_real_voice_without_models_explains_and_produces_nothing(tmp_path, monkeypatch):
@@ -45,9 +45,10 @@ def test_report_says_what_is_still_fake_and_refazer_keeps_the_generator(tmp_path
     caminho = tmp_path / "pedido-1.json"
     pasta = Pasta(tmp_path)
     p = Producao(pasta, -1, ler_pedido(caminho), caminho, None, "real")
+    assert p.rel["avisos"] == [] and p.rel["gerador"] == "real" and p.comando.endswith("pedido-1.json --gerador real")
+    p = Producao(pasta, -1, ler_pedido(caminho), caminho, None, "narracao=real,conferencia=real")
     [aviso] = p.rel["avisos"]
     assert "imagens" in aviso and "montagem" in aviso and "voz" not in aviso and "conferência" not in aviso
-    assert p.rel["gerador"] == "real" and p.comando.endswith("pedido-1.json --gerador real")
     p = Producao(pasta, -1, ler_pedido(caminho), caminho, None, "narracao=real")
     assert "conferência" in p.rel["avisos"][0] and p.comando.endswith("--gerador narracao=real")
     assert not Producao(pasta, -1, ler_pedido(caminho), caminho, None, "falso").comando.endswith("falso")
@@ -60,7 +61,7 @@ def test_changing_one_steps_generator_keeps_the_others_work(tmp_path):
     def chaves(gerador):
         p = Producao(Pasta(tmp_path), -1, ler_pedido(caminho), caminho, None, gerador)
         return {e: p._chave(e, x=1) for e in geradores.ETAPAS}
-    falso, real_ = chaves("falso"), chaves("real")
+    falso, real_ = chaves("falso"), chaves("narracao=real,conferencia=real")
     assert {e for e in falso if falso[e] != real_[e]} == {"narracao", "conferencia"}
 
 
