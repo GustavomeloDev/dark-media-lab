@@ -32,7 +32,7 @@ python3.12 -m venv .venv-producao
 bash producao/preparar-nuvem.sh
 ```
 
-Instala o ffmpeg, as bibliotecas e os modelos em `/opt/dml`, fora do repositório. Do zero, levou 55 s (com o ffmpeg já instalado; o download dele, à parte, levou 34 s e corre junto com o resto); repetido, menos de 1 s. Se algo falhar, mostra o endereço que a rede não deixou usar.
+Instala o ffmpeg, as bibliotecas e os modelos em `/opt/dml`, fora do repositório. Do zero, levou de 45 a 55 s (com o ffmpeg já instalado; o download dele, à parte, levou 34 s e corre junto com o resto); repetido, menos de 1 s. Se algo falhar, mostra o endereço que a rede não deixou usar.
 
 ### Endereços de rede
 
@@ -47,9 +47,39 @@ python3 -m producao conferir-rede
 | `download.pytorch.org` | índice do PyTorch para processador | **não** |
 | `download-r2.pytorch.org` | de onde o arquivo do PyTorch vem, por indicação do índice | **não** |
 | `huggingface.co` | modelos: arquivos pequenos e o desvio dos grandes | **não** |
-| `us.aws.cdn.hf.co` | modelos: os 9 arquivos grandes, por desvio | **não**, e pode variar |
+| `us.aws.cdn.hf.co` | modelos: os 9 arquivos grandes, por desvio | **não** |
+| `us.gcp.cdn.hf.co` | os mesmos arquivos, quando o Hugging Face desvia para cá | **não** |
+| `*.cdn.hf.co` | outros desvios do Hugging Face, que ainda não apareceram | **não** |
 
-O último é o que apareceu em 25/12/2026, em todas as tentativas. O Hugging Face pode mandar para outro; `conferir-rede` segue o desvio de cada arquivo e mostra o nome real do que falhou.
+O Hugging Face escolhe o desvio, e ele varia. Nos testes de 25 e 26/12/2026 foi sempre `us.aws.cdn.hf.co`; na sessão de teste do ambiente `dark-media-lab` foi `us.gcp.cdn.hf.co`, que não estava liberado, e a preparação parou. Por isso os três ficam na lista. `conferir-rede` segue o desvio de cada arquivo e mostra o nome real do que falhou.
+
+### Criar o ambiente na nuvem
+
+O ambiente `dark-media-lab` já existe. Para refazê-lo, nas configurações de ambientes da nuvem:
+
+1. **Nome e acesso:** `dark-media-lab`, pessoal, só com o repositório `GustavomeloDev/dark-media-lab`.
+2. **Rede:** limitada, com a lista padrão de pacotes ligada e mais estes endereços:
+
+   ```text
+   download.pytorch.org
+   download-r2.pytorch.org
+   huggingface.co
+   us.aws.cdn.hf.co
+   us.gcp.cdn.hf.co
+   *.cdn.hf.co
+   ```
+
+   O endereço com `*` só pode ser acrescentado nas configurações: quando é o Claude que propõe o ambiente, só entram nomes exatos.
+3. **Variáveis, chaves e senhas:** nenhuma.
+4. **Script de preparação:**
+
+   ```bash
+   if [ -d dark-media-lab ]; then bash dark-media-lab/producao/preparar-nuvem.sh || true; fi
+   ```
+
+O `|| true` deixa a sessão abrir mesmo se a preparação falhar, e por isso a falha não aparece sozinha. No começo de cada produção, rode `preparar-nuvem.sh` de novo: ele confere tudo, baixa só o que falta e termina em `PRONTO` ou mostra o endereço barrado.
+
+**Ainda não confirmado:** uma produção completa neste ambiente, e que uma sessão nova abre com os modelos já guardados, sem baixar de novo. O teste real de 26/12/2026 foi em outro ambiente.
 
 ## Produzir um vídeo para publicar
 
@@ -230,9 +260,23 @@ Medido com o pedido do vídeo 3 (13 frases, 48 s de narração), numa máquina d
 | 7 imagens finais, 8 passos | uns 8 min (cerca de 70 s cada) | uns 29 min (cerca de 245 s cada) | 10,4 GB |
 | Montagem | 1 min 18 s | igual | 0,1 GB na etapa principal |
 | Diretor e revisor | 5 a 10 min (estimativa) | igual | |
-| **Do pedido ao vídeo aprovado, sem veto** | **30 a 38 min** | **77 a 83 min, em pelo menos 4 blocos** | |
+| **Previsão, do pedido ao vídeo aprovado, sem veto** | **30 a 38 min** | **77 a 83 min, em pelo menos 4 blocos** | |
 
-Voz, conferência, montagem e o tempo de cada imagem foram medidos; o total é a soma, e ainda não foi medido de uma vez só. O caso sem 16 bits foi simulado numa máquina que tem esse cálculo, com `DML_SEM_16_BITS=1`: dois blocos de rascunhos levaram 279 e 273 s para 2 imagens cada, e as 2 finais, 491 s. Como a voz sai enquanto o diretor escreve, o total tende a ser um pouco menor.
+Voz, conferência, montagem e o tempo de cada imagem foram medidos; o total é a soma, para 14 rascunhos e nenhum veto. O caso sem 16 bits foi simulado numa máquina que tem esse cálculo, com `DML_SEM_16_BITS=1`: dois blocos de rascunhos levaram 279 e 273 s para 2 imagens cada, e as 2 finais, 491 s. Como a voz sai enquanto o diretor escreve, o total tende a ser um pouco menor.
+
+**Na prática demorou bem mais que a previsão**, porque algumas cenas pediram muitas rodadas de rascunhos:
+
+| | Vídeo 3, versão de teste não publicada | Vídeo 4, publicado |
+|---|---|---|
+| Do início ao fim | 1 h 43 min, junto com outro pedido | 1 h 12 min |
+| Tempo de máquina | 49:40 | 59:58 |
+| Rascunhos | 60, em 31:12 | 54, em 42:26 |
+| Imagens finais | 10:34 | 11:57 |
+| Voz | 5:00 | 3:12 (1 frase nova, 11 reaproveitadas) |
+| Conferência da fala | 1:57 | 1:21 |
+| Montagem | 0:58 | 1:03 |
+
+Os rascunhos foram de 63% a 71% do tempo de máquina. Os detalhes, por cena, estão em [`docs/TESTES_REAIS.md`](../docs/TESTES_REAIS.md). O vídeo 3 que está no canal é uma versão anterior.
 
 - Cada rodada a mais, por causa de um veto, soma por cena uns 3 min com 16 bits e uns 9 sem, fora os agentes.
 - O processador é o que a nuvem entregar; aparece em `/proc/cpuinfo` como `amx_bf16` ou `avx512_bf16`. O programa percebe e usa o cálculo mais rápido.
@@ -246,6 +290,8 @@ O tempo depende de quantas frases são reprovadas. O que limita a voz é a veloc
 - Artigo ou preposição que a voz engole pode passar, se os dois ouvintes acharem que ouviram (“levou o chapéu”).
 - O texto na tela tem lugar fixo e pode cobrir um rosto da imagem. A folha de cenas mostra isso; `refazer --cena N` gera outra.
 - O gerador de imagem erra aparelhos, mãos e o número de pessoas. Confira cada cena.
+- Um objeto em destaque no céu, como a Lua ou o sol, tende a sair no alto, atrás do título. No vídeo 4, essa cena sozinha usou 36 dos 54 rascunhos.
+- Bocejo sai parecendo grito ou dor, ou com a boca deformada. A versão de teste do vídeo 3, sobre bocejo, foi aprovada pelo revisor sem nenhuma cena de alguém bocejando, e não foi publicada.
 - Nomes estrangeiros são lidos como em português e reprovados com mais frequência (“Duke”).
 - `produzir`, `rodar` e `refazer` só funcionam no Linux.
 - A aprovação guardada protege de engano: o programa lê o parecer que a sessão salvou, e não tem como provar quem o escreveu.

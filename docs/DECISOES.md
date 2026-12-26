@@ -241,3 +241,6 @@ A nuvem só guarda a cópia pronta da máquina se a preparação acabar em uns 5
 
 **2026-12-26 · Um diretor por pedido, com um trabalho numerado.**
 O plano pela metade parecia um plano novo, e o comando pedia outro diretor com o primeiro ainda trabalhando. Agora cada trabalho tem um número e fica aberto até o diretor gravar esse número em `terminei`, ou a sessão avisar que o agente acabou (`--diretor-terminou`), porque um agente pode cair sem escrever nada. Se ele acabar sem resolver, o motivo volta num pedido novo; três vezes seguidas param o pedido, em vez de repetir o mesmo aviso para sempre.
+
+**2026-12-26 · Rede do ambiente: os desvios conhecidos do Hugging Face e mais `*.cdn.hf.co`.**
+A lista só com nomes exatos falhou na preparação automática do `dark-media-lab`: o download foi desviado para `us.gcp.cdn.hf.co`, que nos testes nunca tinha aparecido como desvio. O curinga cobre os próximos desvios sem abrir a rede inteira, e o SHA-256 de cada arquivo continua sendo conferido com a lista fixa.
