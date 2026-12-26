@@ -152,6 +152,13 @@ def _endereco(erro: Exception, a: Arquivo) -> str:
     return getattr(erro, "endereco", None) or urlsplit(a.url).hostname
 
 
+def _parcial(pasta: Path, a: Arquivo, arquivos: list[Arquivo]) -> Path:
+    """Arquivos de mesmo conteúdo baixam juntos, e cada um precisa do seu parcial. O número vem da lista inteira: não muda
+    quando o outro já ficou pronto, e a retomada acha o que já veio."""
+    n = [b for b in arquivos if b.sha256 == a.sha256].index(a)
+    return pasta / "parcial" / (f"{a.sha256}-{n}" if n else a.sha256)
+
+
 def _trechos(a: Arquivo, parcial: Path) -> list[tuple[Path, int, int]]:
     """[(arquivo parcial, de, até)]. O primeiro trecho é o próprio arquivo, em que os outros são emendados."""
     inicios = range(0, max(a.tamanho, 1), TRECHO)
@@ -243,7 +250,7 @@ def baixar(pasta: Path, avisar=print) -> None:
     if not faltam:
         avisar(f"Modelos prontos e conferidos em {pasta}")
         return
-    planos = {a: _trechos(a, pasta / "parcial" / a.sha256) for a in faltam}
+    planos = {a: _trechos(a, _parcial(pasta, a, arquivos)) for a in faltam}
     for a, trechos in planos.items():
         _desemendar(trechos)
         for i, (parcial, de, ate) in enumerate(trechos):

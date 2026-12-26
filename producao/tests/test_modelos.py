@@ -214,3 +214,74 @@ def test_error_names_the_address_that_failed(servidor, tmp_path, monkeypatch):
     with pytest.raises(ErroProducao, match=r"conexão com us\.aws\.cdn\.hf\.co falhou 5 vezes.*precisa estar liberado") as e:
         baixar(tmp_path)
     assert "assinatura" not in str(e.value)
+
+
+# ---- arquivos diferentes com o mesmo conteúdo: os dois tokenizadores do RealVis
+PARES = [("tokenizer/vocab.json", "tokenizer_2/vocab.json"), ("tokenizer/merges.txt", "tokenizer_2/merges.txt")]
+
+
+def par(monkeypatch, um, nomes):
+    """Os dois arquivos do par, baixados sempre no mesmo ponto."""
+    monkeypatch.setattr(modelos, "lista", lambda: [modelos.Arquivo("realvis", n, um.url, um.tamanho, um.sha256) for n in nomes])
+    juntos, original = threading.Barrier(2, timeout=10), modelos._parte
+
+    def parte(url, inicio, fim):
+        juntos.wait()
+        return original(url, inicio, fim)
+    monkeypatch.setattr(modelos, "_parte", parte)
+    return original
+
+
+def test_every_model_file_has_its_own_partial(tmp_path):
+    arquivos = modelos.lista()
+    iguais = {}
+    for a in arquivos:
+        iguais.setdefault(a.sha256, []).append(a.nome)
+    assert sorted(tuple(n) for n in iguais.values() if len(n) > 1) == sorted(PARES)
+    assert len({modelos._parcial(tmp_path, a, arquivos) for a in arquivos}) == len(arquivos)
+
+
+@pytest.mark.parametrize("nomes", PARES)
+def test_files_with_the_same_content_at_the_same_time(servidor, tmp_path, monkeypatch, nomes):
+    par(monkeypatch, servidor[2], nomes)
+    baixar(tmp_path)
+    assert all((tmp_path / "realvis" / n).read_bytes() == DADOS for n in nomes)
+    assert not (tmp_path / "parcial").exists()
+    modelos.verificar(tmp_path)
+
+
+@pytest.mark.parametrize("nomes", PARES)
+def test_interrupted_pair_continues_and_leaves_no_partial(servidor, tmp_path, monkeypatch, nomes):
+    pedidos, _, um = servidor
+    original = par(monkeypatch, um, nomes)
+    juntos = modelos._parte
+
+    def cai(url, inicio, fim):
+        if inicio == 8192:
+            raise KeyboardInterrupt
+        return juntos(url, inicio, fim)
+    monkeypatch.setattr(modelos, "_parte", cai)
+    with pytest.raises(KeyboardInterrupt):
+        baixar(tmp_path)
+    parciais = {p.name: p.stat().st_size for p in (tmp_path / "parcial").iterdir()}
+    assert parciais == {um.sha256: 8192, f"{um.sha256}-1": 8192}
+    # O primeiro fica pronto antes; o segundo ainda acha o próprio parcial.
+    pronto = tmp_path / "realvis" / nomes[0]
+    pronto.parent.mkdir(parents=True)
+    (tmp_path / "parcial" / um.sha256).unlink()
+    pronto.write_bytes(DADOS)
+    monkeypatch.setattr(modelos, "_parte", original)
+    pedidos.clear()
+    baixar(tmp_path)
+    assert pedidos == [(8192, 10239)] and (tmp_path / "realvis" / nomes[1]).read_bytes() == DADOS
+    assert not (tmp_path / "parcial").exists()
+
+
+def test_interrupted_pair_continues_together(servidor, tmp_path, monkeypatch):
+    pedidos, _, um = servidor
+    par(monkeypatch, um, PARES[0])
+    (tmp_path / "parcial").mkdir()
+    for nome in (um.sha256, f"{um.sha256}-1"):
+        (tmp_path / "parcial" / nome).write_bytes(DADOS[:4096])
+    baixar(tmp_path)
+    assert sorted(pedidos) == [(4096, 8191)] * 2 + [(8192, 10239)] * 2 and not (tmp_path / "parcial").exists()
