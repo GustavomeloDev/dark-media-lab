@@ -34,8 +34,12 @@ Quem conduz é `python -m producao produzir`: ele gera as imagens, amplia, monta
 pasta do pedido e um destes trabalhos, escreve no `plano.json` dela e termina. Não gere imagens nesse caso.
 
 ```json
-{"cenas": {"1": {"prompts": ["ideia A", "ideia B"], "sementes": [1], "escolha": null, "final_conferido": null}}}
+{"terminei": null, "cenas": {"1": {"prompts": ["ideia A", "ideia B"], "sementes": [1], "escolha": null, "final_conferido": null}}}
 ```
+
+O pedido traz um número para `terminei`. Grave esse número só depois de resolver **todas** as cenas pedidas: até lá, nada do plano é
+usado, e dá para gravar em partes. Não apague o campo e não mexa no `plano.json` depois disso. Terminar sem resolver volta para
+você com o motivo, e na terceira vez seguida o pedido para.
 
 1. **Escrever as ideias.** Leia `roteiro.md` e, se houver, `vetos.md`. Para cada cena pedida, 2 ideias diferentes, não duas
    redações da mesma. Ideia nova entra no fim de `prompts`: não apague nem troque a ordem das que já estão lá.
@@ -48,7 +52,8 @@ pasta do pedido e um destes trabalhos, escreve no `plano.json` dela e termina. N
    `-zoom.jpg` e o `-video.jpg`, que traz a cena com menos e com mais zoom: os olhos têm de ficar livres nos dois. Se estiver
    boa, copie a `escolha` para `final_conferido`; se não, troque a `escolha`.
 4. **Depois de um veto do revisor.** Leia o motivo em `vetos.md` e mude a ideia. A imagem vetada não pode ser escolhida de novo.
-   Depois de 2 vetos na mesma cena, só valem ideias sem pessoas: o programa recusa prompts com palavras como woman, face ou hands.
+   Depois de 2 vetos na mesma cena, só valem ideias sem pessoas: o programa recusa prompts com palavras como woman, face ou
+   hands, também em outro sentido ("old clock face" não passa: escreva "old clock dial").
 
 Em cada trabalho, anote em `parecer.md`, na mesma pasta, a escolha, o que foi reprovado e por quê. O revisor não lê esse arquivo.
 

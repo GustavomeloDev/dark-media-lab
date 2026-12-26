@@ -65,7 +65,7 @@ Anexe os pedidos a uma sessão da nuvem e escreva **produzir**. A sessão segue 
 4. Montagem com **os próprios arquivos aprovados**, conferidos pelo SHA-256.
 5. O revisor julga o MP4. Aprovado, ele perde o `-NAO-APROVADO` do nome e ganha uma cópia leve (540x960, com som, menos de 3 MB).
 
-O comando não chama agentes: ele termina dizendo quem falta, em que pasta e com que texto. O revisor recebe uma pasta só com as imagens, a narração e o texto na tela; nada do diretor. O pedido mais adiantado tem prioridade: o primeiro vídeo aprovado não espera o segundo.
+O comando não chama agentes: ele termina dizendo quem falta, em que pasta e com que texto. Há no máximo um diretor por pedido: o plano só é usado quando ele grava `terminei` com o número do trabalho, ou quando a sessão informa com `--diretor-terminou` que o agente acabou. Se ele acabar sem resolver, recebe o motivo de volta (por exemplo, qual ideia foi recusada e por qual palavra); na terceira vez seguida, o pedido para e a fila segue. O revisor recebe uma pasta só com as imagens, a narração e o texto na tela; nada do diretor. O pedido mais adiantado tem prioridade: o primeiro vídeo aprovado não espera o segundo.
 
 - **Blocos.** A nuvem encerra em 30 min um comando em segundo plano. Cada bloco não começa nada depois de 16 min e para aos 24 (`--minutos`); o próximo continua.
 - **Processador lento.** Sem cálculo em 16 bits, ele mostra a previsão, não gera nada e espera a resposta. `--mesmo-assim` vale para os pedidos daquela previsão.
@@ -249,7 +249,8 @@ O tempo depende de quantas frases são reprovadas. O que limita a voz é a veloc
 - Nomes estrangeiros são lidos como em português e reprovados com mais frequência (“Duke”).
 - `produzir`, `rodar` e `refazer` só funcionam no Linux.
 - A aprovação guardada protege de engano: o programa lê o parecer que a sessão salvou, e não tem como provar quem o escreveu.
-- “Sem pessoas” é conferido por uma lista de palavras em inglês. Um prompt que sugere gente com outras palavras passa por ela; quem decide é o revisor.
+- “Sem pessoas” é conferido por uma lista de palavras em inglês. Um prompt que sugere gente com outras palavras passa por ela, e um inocente (“clock face”) é barrado, com aviso; quem decide é o revisor.
+- Um plano sem o campo `terminei` vale assim que resolver todas as cenas pedidas. O programa já cria o arquivo com o campo; isso só acontece se o diretor o apagar.
 - O revisor vê quadros, e não ouve: som e fala dependem da conferência automática e de você.
 - Pedidos colocados na pasta durante a execução entram no próximo `rodar`.
 - `trabalho/` só cresce; não há limpeza automática.

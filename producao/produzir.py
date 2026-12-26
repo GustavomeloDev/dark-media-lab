@@ -8,6 +8,7 @@ do revisor-visual, termina dizendo quem, em que pasta e com que texto. Quem cham
     trabalho/revisao/<pedido>-…/   só o que o revisor pode ver; a resposta dele vai em parecer.md"""
 import json
 import re
+import shlex
 import shutil
 import traceback
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from producao.processos import Pausa, Prazo
 AGENTE, BLOCO, RESPOSTA = 10, 11, 12  # códigos de saída, além dos de `rodar`
 MINUTOS = 24  # a nuvem encerra em 30 um comando em segundo plano
 VETOS_SEM_PESSOAS, VETOS_PARAR = 2, 3
+TENTATIVAS_DIRETOR = 3  # trabalhos seguidos que ele termina sem resolver
+SEM_CAMPO = object()
 RODADAS_SEM_PESSOAS, RODADAS_PARAR = 3, 5  # de rascunhos, sem o diretor aprovar nenhum
 LEVE_MAX = 3_000_000
 # Segundos, medidos em 4 núcleos: {calcula em 16 bits?: ...}. Os agentes são estimativa.
@@ -31,7 +34,8 @@ IMAGEM_S = {True: {"rascunho": 38, "imagem": 70}, False: {"rascunho": 150, "imag
 FRASE_S, MONTAGEM_S, AGENTES_S = 45, 80, 450
 _GENTE = re.compile(r"\b(m[ae]n|wom[ae]n|persons?|people|boys?|girls?|child(ren)?|bab(y|ies)|kids?|adults?|teenagers?|faces?|portraits?"
                     r"|heads?|shoulders?|hands?|arms?|fingers?|crowds?|scientists?|doctors?|nurses?|students?|workers?|famil(y|ies)"
-                    r"|couples?|mothers?|fathers?|friends?|he|she|his|her)\b", re.IGNORECASE)
+                    r"|couples?|mothers?|fathers?|friends?|he|she|his|her"
+                    r"|humans?|figures?|lad(y|ies)|brides?|teens?|farmers?|astronauts?)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -42,6 +46,9 @@ class Passo:
     oque: str
     pasta: Path | None
     texto: str
+    situacao: str = ""  # como vai um trabalho que já foi pedido
+    ao_terminar: str = ""
+    alerta: str = ""  # novidade sobre ele que a sessão precisa ver já, sem ser um pedido novo
 
 
 class PlanoInvalido(ValueError):
@@ -60,11 +67,13 @@ class Conducao:
         self.caminho = pasta.trabalho / "producao" / f"{self.nome}.json"
         self.estado = {"cenas": {}, "revisao": None, "revisoes": 0, "parado": None, "etapas": {}, "novos": [],
                        "inicio": relatorio.agora()}
+        self.sinal = None  # o “terminei” do plano, na última leitura
         if self.caminho.exists() or self.caminho.is_symlink():
             if (lido := pasta.ler_registro(self.caminho)) is None:
                 raise ErroProducao(f"o estado da produção está danificado (trabalho/producao/{self.caminho.name}). Apague-o "
                                    "para recomeçar a revisão; as frases e imagens prontas são reaproveitadas")
             self.estado = lido
+        self.estado.setdefault("diretor", {"n": 0, "aberto": None, "tentativas": 0, "porque": ""})
         self.cenas = {i.cena + 1: i for i in Escolhas(pasta, pedido.id).itens("imagem", imagens_do_pedido(pedido))}
         for n in self.cenas:
             self.estado["cenas"].setdefault(str(n), {"vetos": 0, "vetadas": [], "motivos": [], "rodadas": 0, "aprovada": None})
@@ -80,11 +89,13 @@ class Conducao:
     # ---- o que o diretor escreveu
     def plano(self) -> dict[int, dict]:
         """{cena: {"prompts", "sementes", "escolha", "final_conferido"}}. Vazio se ele ainda não escreveu."""
-        caminho = self.direcao / "plano.json"
+        caminho, self.sinal = self.direcao / "plano.json", None
         if not caminho.exists():
             return {}
         try:
-            cenas = {int(n): c for n, c in json.loads(caminho.read_text(encoding="utf-8"))["cenas"].items()}
+            lido = json.loads(caminho.read_text(encoding="utf-8"))  # o sinal e as cenas, da mesma leitura
+            self.sinal = lido.get("terminei", SEM_CAMPO)
+            cenas = {int(n): c for n, c in lido["cenas"].items()}
             for n, c in cenas.items():
                 c["prompts"] = [p.strip() for p in c["prompts"]]
                 if not c["prompts"] or not all(c["prompts"]):
@@ -158,31 +169,44 @@ class Conducao:
         if not faltam:
             return (1, self._montar, None) if voz else (2, self._voz, None)
         self._preparar_direcao()
+        plano, erro = {}, ""
         try:
             plano = self.plano()
         except PlanoInvalido as e:
-            return None, None, self._pedir_diretor("corrigir o plano", faltam, f"O plano.json foi recusado: {e}. Corrija-o.")
+            erro = str(e)
+        if trabalho := self.estado["diretor"]["aberto"]:
+            if not self._terminou(trabalho, plano, erro):
+                return self._esperar_diretor(trabalho, faltam, plano, erro)
+            self._fechar(trabalho, plano, erro)
+            if self.estado["parado"]:
+                return self.proximo()
+        prioridade, acao, pedido = self._seguinte(faltam, plano, erro)
+        return prioridade, acao, pedido and self._abrir_trabalho(*pedido, plano)
+
+    def _seguinte(self, faltam: list[int], plano: dict, erro: str):
+        """(prioridade, ação da máquina, None) ou (None, None, (trabalho do diretor, cenas, texto)). Só olha, não muda nada."""
+        if erro:
+            return None, None, ("corrigir o plano", faltam, f"O plano.json foi recusado: {erro}. Corrija-o.")
         novas = [n for n in faltam if n not in plano or not self.rascunhos(n, plano)]
         if novas:
-            return None, None, self._pedir_diretor("escrever as ideias", novas, (
+            return None, None, ("escrever as ideias", novas, (
                 "Escreva o plano.json com 2 ideias diferentes por cena e 1 semente. Se ele já existe, mantenha o que está lá e acrescente "
                 "as ideias novas ao fim de “prompts”. Não gere imagens: o comando gera os rascunhos."))
         sem_escolha = [n for n in faltam if not self._escolha(n, plano)]
         if any(not self._rascunhada(n, plano) for n in sem_escolha):
             return 4, lambda: self._rascunhar(sem_escolha, plano), None
         if sem_escolha:
-            return None, None, self._pedir_diretor("escolher os rascunhos", sem_escolha, (
+            return None, None, ("escolher os rascunhos", sem_escolha, (
                 "Abra as folhas rascunhos-cenaN.jpg e o zoom de cada candidato, em rascunhos/. Grave em “escolha” o [prompt, semente] "
                 "aprovado. Só para a cena sem nenhum rascunho bom, acrescente ideias novas a “prompts” (o melhor) ou mais números a "
-                "“sementes”, e deixe “escolha” como null."), {str(n): plano[n] for n in sem_escolha})
+                "“sementes”, e deixe “escolha” como null."))
         if any(not self._finalizada(n, plano) for n in faltam):
             return 3, lambda: self._finalizar(faltam, plano), None
         a_conferir = [n for n in faltam if plano[n]["final_conferido"] != plano[n]["escolha"]]
         if a_conferir:
-            return None, None, self._pedir_diretor("conferir as imagens finais", a_conferir, (
+            return None, None, ("conferir as imagens finais", a_conferir, (
                 "Abra, em finais/, o -zoom.jpg e o -video.jpg de cada cena: a imagem de 8 passos muda em detalhes. Se estiver boa, copie "
-                "a “escolha” para “final_conferido”. Se não, troque a “escolha” ou acrescente ideias com “escolha” null."),
-                                                   {str(n): plano[n]["escolha"] for n in a_conferir})
+                "a “escolha” para “final_conferido”. Se não, troque a “escolha” ou acrescente ideias com “escolha” null."))
         return 0, lambda: self._abrir_revisao_das_imagens(faltam, plano), None
 
     # ---- diretor
@@ -196,6 +220,8 @@ class Conducao:
             if self.sem_pessoas(n):
                 t.append(f"- Cena {n}: a partir de agora, só ideias SEM PESSOAS (nem rosto, nem parte do corpo).")
         self._escrever(self.direcao / "vetos.md", "\n".join(t) + "\n")
+        if not (plano := self.direcao / "plano.json").exists():  # já com o campo que o diretor preenche ao terminar
+            self._escrever(plano, '{"terminei": null, "cenas": {}}\n')
 
     def _escrever(self, caminho: Path, texto: str) -> None:
         dados = texto.encode("utf-8")
@@ -213,12 +239,103 @@ class Conducao:
                 t += [f"Prompt do roteiro: {c.prompt_imagem}", ""]
         return "\n".join(t)
 
-    def _pedir_diretor(self, oque: str, cenas: list[int], texto: str, versao=None) -> Passo:
+    # Um diretor por pedido: enquanto o trabalho dele está aberto, nenhum outro é pedido, mesmo com o plano pela metade.
+    def _abrir_trabalho(self, oque: str, cenas: list[int], texto: str, plano: dict) -> Passo:
+        d = self.estado["diretor"]
+        d["n"] = max(d["n"], self.sinal if type(self.sinal) is int else 0) + 1  # nunca um número que já esteja no plano
+        antes = [f"O trabalho anterior terminou sem resolver (tentativa {d['tentativas']} de {TENTATIVAS_DIRETOR}): {d['porque']}."
+                 ] if d["tentativas"] else []
+        recusas = [r + "." for n in cenas for r in self._recusas(n, plano) if r not in d["porque"]]
         vetos = [f"A cena {n} já foi vetada {self.cena(n)['vetos']} vez(es); leia vetos.md." for n in cenas if self.cena(n)["vetos"]]
-        vazias = [f"A cena {n} agora é SEM PESSOAS: nem rosto, nem parte do corpo, nem palavras como woman, face ou hands." for n in cenas if self.sem_pessoas(n)]
-        marcas = [[n, self.cena(n)["vetos"], self.cena(n)["rodadas"]] for n in cenas]
-        return Passo(f"{self.nome}:diretor:{resumo([oque, marcas, texto, versao])}", "diretor-visual", f"{oque} (cenas {_lista(cenas)})",
-                     self.direcao, " ".join([f"Pasta: {self.direcao}. Leia roteiro.md.", f"Cenas: {_lista(cenas)}.", texto, *vetos, *vazias]))
+        vazias = [f"A cena {n} agora é SEM PESSOAS: nem rosto, nem parte do corpo, nem palavras como woman, face ou hands."
+                  for n in cenas if self.sem_pessoas(n)]
+        fim = f"Quando tudo estiver pronto, e só então, grave “terminei”: {d['n']} no plano.json."
+        d["aberto"] = {"n": d["n"], "oque": oque, "cenas": cenas, "terminou": False, "refeito": 0,
+                       "recusas": [r for n in cenas for r in self._recusas(n, plano)],
+                       "escolhas": {str(n): plano[n]["escolha"] for n in cenas if n in plano},
+                       "texto": " ".join([f"Pasta: {self.direcao}. Leia roteiro.md.", f"Cenas: {_lista(cenas)}.", *antes, texto,
+                                          *recusas, *vetos, *vazias, fim])}
+        self.gravar()
+        return self._passo_do_diretor(d["aberto"])
+
+    def _passo_do_diretor(self, t: dict, situacao: str = "", alerta: str = "") -> Passo:
+        fim = shlex.quote(f"{self.pedido.arquivo}:{t['n']}")
+        return Passo(f"{self.nome}:diretor:{t['n']}", "diretor-visual", f"{t['oque']} (cenas {_lista(t['cenas'])})", self.direcao,
+                     t["texto"], situacao, f"--diretor-terminou {fim}", alerta)
+
+    def _terminou(self, t: dict, plano: dict, erro: str) -> bool:
+        """Quem diz é o diretor, no plano, ou a sessão, quando o agente acaba. Um plano sem o campo “terminei” só conta se
+        resolver todas as cenas pedidas."""
+        if t["terminou"] or self.sinal is not SEM_CAMPO:
+            return t["terminou"] or (type(self.sinal) is int and self.sinal == t["n"])
+        return not erro and not self._sem_resolver(t, plano)
+
+    def _sem_resolver(self, t: dict, plano: dict) -> list[int]:
+        return [n for n in t["cenas"] if not self._resolvida(n, plano, t["escolhas"].get(str(n)))]
+
+    def _resolvida(self, n: int, plano: dict, antes: list | None) -> bool:
+        """O diretor deu à máquina algo novo para fazer nesta cena, ou confirmou a imagem final?"""
+        if n not in plano:
+            return False
+        if self._escolha(n, plano):
+            return plano[n]["escolha"] != antes or plano[n]["final_conferido"] == plano[n]["escolha"]
+        return any(not self._pronto("rascunho", t) for t in self.rascunhos(n, plano).values())
+
+    def _recusas(self, n: int, plano: dict) -> list[str]:
+        """As ideias que a regra “sem pessoas” barra, com a palavra."""
+        if n not in plano or self.cena(n)["vetos"] < VETOS_SEM_PESSOAS:
+            return []
+        return [f"cena {n}: a ideia {k} (“{q}”) foi recusada pela palavra “{m[0]}”"
+                for k, q in enumerate(plano[n]["prompts"], 1) if (m := _GENTE.search(q))]
+
+    def _motivo(self, n: int, plano: dict) -> str:
+        if n not in plano:
+            return f"cena {n}: não está no plano.json"
+        porque, e = self._recusas(n, plano), plano[n]["escolha"]
+        if self._escolha(n, plano):
+            porque.append(f"cena {n}: a imagem final não foi confirmada nem trocada")
+        elif e and [plano[n]["prompts"][e[0] - 1], e[1]] in self.cena(n)["vetadas"]:
+            porque.append(f"cena {n}: a escolha {e} é uma imagem já vetada")
+        elif not e:
+            porque.append(f"cena {n}: nenhuma escolha feita e nenhuma ideia ou semente nova que possa ser pintada")
+        return "; ".join(porque)
+
+    def _porque(self, t: dict, plano: dict, erro: str) -> str:
+        return f"o plano.json foi recusado: {erro}" if erro else "; ".join(self._motivo(n, plano) for n in self._sem_resolver(t, plano))
+
+    def _fechar(self, t: dict, plano: dict, erro: str) -> None:
+        """O diretor terminou. Se não resolveu, conta uma tentativa; no limite, o pedido para em vez de repetir para sempre."""
+        d, porque = self.estado["diretor"], self._porque(t, plano, erro)
+        d.update(aberto=None, porque=porque, tentativas=d["tentativas"] + 1 if porque else 0)
+        if d["tentativas"] >= TENTATIVAS_DIRETOR:
+            self._parar(f"O diretor-visual terminou {TENTATIVAS_DIRETOR} vezes seguidas sem resolver o trabalho “{t['oque']}”. "
+                        f"Na última: {porque}.")
+        self.gravar()
+
+    def _esperar_diretor(self, t: dict, faltam: list[int], plano: dict, erro: str):
+        """Ele ainda trabalha: nada do plano é usado. Só é refeito o que ele precisa abrir, se tiver sumido da pasta."""
+        _, _, pedido = self._seguinte(faltam, plano, erro)
+        situacao = (f"o plano.json de agora ainda não resolve: {pedido[0]} (cenas {_lista(pedido[1])}). {self._porque(t, plano, erro)}"
+                    if pedido else "falta só o diretor dizer que terminou")
+        recusas = [r for n in t["cenas"] for r in self._recusas(n, plano) if r not in t["recusas"]]
+        if t["refeito"]:
+            situacao += ". Os arquivos que ele abre tinham sumido e foram refeitos"
+        alerta = f"{self.nome}:alerta:{resumo([t['n'], t['refeito'], recusas])}" if recusas or t["refeito"] else ""
+        passo = self._passo_do_diretor(t, situacao, alerta)
+
+        def refazer(fazer, *args):
+            fazer(*args)
+            t["refeito"] += 1
+        if t["oque"] == "escolher os rascunhos":
+            sumiram = [n for n in t["cenas"] if n in plano and (r := self.rascunhos(n, plano)) and not self._rascunhada(n, plano)
+                       and all(self._pronto("rascunho", x) for x in r.values())]
+            if sumiram:
+                return 4, lambda: refazer(self._rascunhar, sumiram, plano, False), passo
+        if t["oque"] == "conferir as imagens finais" and all(n in plano and plano[n]["escolha"] == t["escolhas"][str(n)] for n in t["cenas"]):
+            if all(self._escolha(n, plano) and self._pronto("imagem", self._final(n, plano)) for n in faltam if n in plano) and any(
+                    not self._finalizada(n, plano) for n in t["cenas"]):
+                return 3, lambda: refazer(self._finalizar, [n for n in faltam if n in plano], plano), passo
+        return None, None, passo
 
     # O diretor só é chamado quando o que ele vai abrir existe: o bloco pode ter acabado entre a pintura e a folha.
     def _rascunho(self, n: int, k: int, s: int) -> Path:
@@ -238,12 +355,12 @@ class Conducao:
         copia = self.direcao / "finais" / f"cena{n}.png"
         return self._igual("imagem", self._final(n, plano), copia) and copia.with_name(f"cena{n}-video.jpg").exists()
 
-    def _rascunhar(self, cenas: list[int], plano: dict) -> None:
+    def _rascunhar(self, cenas: list[int], plano: dict, nova_rodada: bool = True) -> None:
         from producao import direcao
         tarefas = {n: self.rascunhos(n, plano) for n in cenas}
         novas = [n for n in cenas if not self._rascunhada(n, plano)]
         for n in novas:
-            if self.cena(n)["rodadas"] >= RODADAS_PARAR:
+            if nova_rodada and self.cena(n)["rodadas"] >= RODADAS_PARAR:
                 return self._parar(f"A cena {n} teve {RODADAS_PARAR} rodadas de rascunhos e o diretor-visual não aprovou nenhum.")
         self.p._completar("rascunho", [t for n in novas for t in tarefas[n].values()])
         for n in novas:
@@ -253,7 +370,7 @@ class Conducao:
                 direcao.zoom(destino, destino.with_name(f"{destino.stem}-zoom.jpg"))
                 itens.append((f"cena {n} · prompt {k} · semente {s}", destino))
             direcao.folha(itens, self.pedido.cenas[n - 1].texto_na_tela, self.direcao / f"rascunhos-cena{n}.jpg")
-            self.cena(n)["rodadas"] += 1
+            self.cena(n)["rodadas"] += nova_rodada
 
     def _copiar(self, tipo: str, tarefa: dict, destino: Path) -> Path:
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -337,7 +454,7 @@ class Conducao:
         pasta = self.pasta.trabalho / "revisao" / r["pasta"]
         if self._mudou(r, pasta):
             return 0, self._descartar_revisao, None
-        parecer, porque = pasta / "parecer.md", ""
+        parecer, porque, texto = pasta / "parecer.md", "", ""
         if parecer.exists():
             try:
                 texto = parecer.read_text(encoding="utf-8")
@@ -348,7 +465,7 @@ class Conducao:
         o_que = "o vídeo" if r["tipo"] == "video" else "as imagens"
         como = ("Abra as folhas segundos-*.jpg, os quadros cenaN-comeco.jpg e cenaN-fim.jpg e confira o MP4 com o ffmpeg."
                 if r["tipo"] == "video" else "Para cada cena, abra o cenaN-zoom.jpg e o cenaN-video.jpg.")
-        return None, None, Passo(f"{self.nome}:revisor:{r['pasta']}:{resumo(porque)}", "revisor-visual", f"julgar {o_que} (cenas {_lista(r['cenas'])})", pasta, (
+        return None, None, Passo(f"{self.nome}:revisor:{r['pasta']}:{resumo([porque, texto])}", "revisor-visual", f"julgar {o_que} (cenas {_lista(r['cenas'])})", pasta, (
             f"Julgue {o_que} desta pasta, e leia só ela: {pasta}. O roteiro está em roteiro.md. {como} Cenas a julgar: "
             f"{_lista(r['cenas'])}. Responda com a tabela, uma linha por cena, e a última linha com o veredito.{porque}"))
 
@@ -394,6 +511,7 @@ class Conducao:
         if fora := [n for n in cenas if n not in self.cenas]:
             raise ErroProducao(f"{self.pedido.arquivo} não tem imagem na cena {_lista(fora)}")
         self.estado.update(revisao=None, parado=None)
+        self.estado["diretor"].update(tentativas=0, porque="")  # um trabalho aberto continua: o diretor dele ainda pode estar ativo
         if not cenas:
             for c in self.estado["cenas"].values():
                 c.update(vetos=min(c["vetos"], VETOS_PARAR - 1), rodadas=0)
@@ -408,6 +526,13 @@ class Conducao:
         if arquivo_comum(self.p._registro()) and (rel := relatorio.ler(self.pasta, self.nome)) and rel["video"]:
             self._desmarcar(rel)
         self.gravar()
+
+    def diretor_terminou(self, n: int) -> None:
+        """O agente acabou, com ou sem o “terminei”. O número evita fechar o trabalho de um diretor mais novo."""
+        t = self.estado["diretor"]["aberto"]
+        if t and t["n"] == n:
+            t["terminou"] = True
+            self.gravar()
 
     def _desmarcar(self, rel: dict) -> None:
         nome = self.nome + ("-REVISAR" if rel["pendencias"] else "")
@@ -533,6 +658,11 @@ class _Fila:
             limpar(self.pasta.tmp)
         return None
 
+    def achar(self, arquivo: str) -> Conducao:
+        if c := next((c for c in self.ativos() if c.pedido.arquivo == arquivo), None):
+            return c
+        raise ErroProducao(f"não há um pedido em produção com o nome {arquivo}")
+
     def ativos(self) -> list[Conducao]:
         return [c for c in self.conducoes if c.pedido.arquivo not in self.falhas]
 
@@ -552,7 +682,7 @@ class _Fila:
             if passo:
                 passos.append(passo)
             self._anotar(c, passo)
-        if any(p.id not in self.geral["avisados"] for p in passos):
+        if any(x and x not in self.geral["avisados"] for p in passos for x in (p.id, p.alerta)):
             return AGENTE, passos
         if not acoes:
             return (AGENTE if any(":entregar:" not in p.id and ":parado:" not in p.id for p in passos) else 0), passos
@@ -593,24 +723,28 @@ def _mostrar(passos: list[Passo], avisados: list[str], avisar) -> None:
     for p in passos:
         avisar(f"\n{'[novo]' if p.id not in avisados else '[já avisado]'} {p.quem}: {p.oque}")
         avisar(f"  pasta: {p.pasta}")
+        if p.situacao:
+            avisar(f"  situação: {p.situacao}")
         avisar(f"  {'texto para o agente' if p.quem != 'sessão' else 'o que fazer'}: {p.texto}")
+        if p.ao_terminar:
+            avisar(f"  quando este agente terminar, rode de novo com: {p.ao_terminar}")
         if p.quem == "revisor-visual":
             avisar(f"  salve a resposta dele, sem mudar nada, em: {p.pasta / 'parecer.md'}")
 
 
 def produzir(raiz: Path, gerador: str = "real", minutos: float = MINUTOS, mesmo_assim: bool = False, recusa: tuple | None = None,
-             avisar=print) -> tuple[int | None, list[dict]]:
-    """(código, linhas do resumo). Código None: acabou, e as linhas dizem como. `recusa`: (arquivo, cenas, motivo)."""
+             terminou: list[tuple[str, int]] = (), avisar=print) -> tuple[int | None, list[dict]]:
+    """(código, linhas do resumo). Código None: acabou, e as linhas dizem como. `recusa`: (arquivo, cenas, motivo).
+    `terminou`: [(arquivo, número do trabalho do diretor)]."""
     prazo, pasta = Prazo.de(minutos), Pasta(raiz)
     pasta.preparar()
     trava = pasta.travar()
     try:
         fila = _Fila(pasta, trava, gerador, prazo, avisar)
+        for arquivo, n in terminou:
+            fila.achar(arquivo).diretor_terminou(n)
         if recusa:
-            arquivo, cenas, motivo = recusa
-            if not (c := next((c for c in fila.ativos() if c.pedido.arquivo == arquivo), None)):
-                raise ErroProducao(f"não há um pedido em produção com o nome {arquivo}")
-            c.recusar(cenas, motivo)
+            fila.achar(recusa[0]).recusar(*recusa[1:])
         rapido = all(c.p.geradores["imagem"].rapido() for c in fila.conducoes)
         falta = {c.nome: f for c in fila.ativos() if not c.estado["parado"] and (f := fila.proteger(c, c.falta)) and
                  (any(f.values()) or not c._video_aprovado())}
@@ -631,7 +765,9 @@ def produzir(raiz: Path, gerador: str = "real", minutos: float = MINUTOS, mesmo_
                 break
         if passos:
             _mostrar(passos, fila.geral["avisados"], avisar)
-        fila.geral["avisados"] = [p.id for p in passos]
+        # Um pedido que falhou agora não perde os avisos: o agente dele pode estar trabalhando.
+        vistos = {c.nome for c in fila.ativos()}
+        fila.geral["avisados"] = [x for p in passos for x in (p.id, p.alerta) if x] + [a for a in fila.geral["avisados"] if a.split(":")[0] not in vistos]
         fila.gravar()
         if codigo == BLOCO:
             avisar(f"\nFim do bloco de {minutos:g} min. Está tudo guardado: rode o mesmo comando para continuar.")

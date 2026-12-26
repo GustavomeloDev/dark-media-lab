@@ -39,12 +39,20 @@ do código 12. O sim vale para os pedidos daquela previsão.
 | 1 | Terminou, mas há pedido parado, inválido ou com falha. Explique qual e por quê |
 | 4 | Já há um bloco em andamento nesta pasta. Espere ele terminar |
 
-Se todos os passos forem `[já avisado]`, falta um agente que está trabalhando: espere ele terminar e rode de novo.
+Se todos os passos forem `[já avisado]`, falta um agente que está trabalhando: espere ele terminar e rode de novo. Um passo
+`[já avisado]` pode trazer uma linha `situação`: é só para você acompanhar, não chame outro agente por causa dela.
 
 ## 3. Quem faz cada passo
 
 **diretor-visual**: chame o agente com o "texto para o agente", como está. Ele escreve no `plano.json`. Pode continuar o mesmo
-agente entre os passos do mesmo pedido.
+agente entre os passos do mesmo pedido. Há **no máximo um diretor por pedido**: enquanto ele trabalha, o comando não pede outro,
+mesmo com o plano pela metade. Quando o agente terminar, por qualquer motivo, rode o comando uma vez com o `--diretor-terminou`
+que o passo mostrou. Nunca antes: é isso que libera o próximo. Se ele não resolveu, sai um passo `[novo]` com o motivo; na terceira
+vez seguida, o pedido para.
+
+```bash
+/opt/dml/venv/bin/python -m producao produzir producao/pedidos --diretor-terminou pedido-12.json:3
+```
 
 **revisor-visual**: chame **sempre um agente novo**, separado, com **só** o "texto para o agente". Não acrescente nada: nem o que o
 diretor achou, nem o plano, nem vetos anteriores, nem a sua opinião, nem pressa. Salve a resposta dele inteira, sem mudar uma
@@ -72,6 +80,7 @@ a folha, o relatório e o parecer. Diga que o revisor aprovou e que **a decisão
   /opt/dml/venv/bin/python -m producao produzir producao/pedidos --pedido pedido-12.json --recusar 3 --motivo "o que ele disse"
   ```
 
+- **Pedido parado porque o diretor não resolveu**: use `--pedido pedido-12.json`, sem `--recusar`; ele ganha novas tentativas.
 - **Quer outra leitura de uma frase**: use o comando `refazer … --frase N` do relatório e depois `produzir`. O MP4 muda, então
   passa de novo pelo revisor.
 - **Pedido parado por algo que não é imagem** (som, texto): resolva a causa e use `--pedido pedido-12.json`, sem `--recusar`.

@@ -53,6 +53,8 @@ def _tabela(texto: str) -> dict[int, tuple[bool, str]]:
         nota = re.fullmatch(r"(\d+(?:[.,]\d+)?)(?:\s*/\s*10)?", celulas[i - 1])
         if not nota:
             raise ParecerInvalido(f"falta a nota da cena {cena}, na coluna antes do veredito")
+        if float(nota[1].replace(",", ".")) > 10:
+            raise ParecerInvalido(f"a cena {cena} tem nota {nota[1]}; a nota vai de 0 a 10")
         passou = celulas[i].upper() == "APROVADA"
         if passou and float(nota[1].replace(",", ".")) < NOTA_MINIMA:
             raise ParecerInvalido(f"a cena {cena} tem nota {nota[1]} e está como APROVADA; abaixo de {NOTA_MINIMA} é veto")

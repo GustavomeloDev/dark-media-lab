@@ -46,6 +46,13 @@ def _gerador(texto: str) -> str:
     return texto
 
 
+def _trabalho(texto: str) -> tuple[str, int]:
+    arquivo, _, n = texto.rpartition(":")
+    if not arquivo or not n.isdecimal():
+        raise argparse.ArgumentTypeError("use o texto que o comando mostrou, como pedido-12.json:3")
+    return arquivo, int(n)
+
+
 def _cenas(texto: str) -> list[int]:
     try:
         return sorted({int(x) for x in texto.split(",")})
@@ -96,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--gerador", type=_gerador, default="real", metavar="G", help="real (padrão) ou falso, para testar")
     c.add_argument("--minutos", type=float, default=24, metavar="M", help="tempo máximo deste bloco (padrão: 24)")
     c.add_argument("--mesmo-assim", action="store_true", help="o usuário já aceitou a demora de um processador sem 16 bits")
+    c.add_argument("--diretor-terminou", type=_trabalho, action="append", default=[], metavar="ARQUIVO:N", help="o agente diretor-visual do trabalho N acabou")
     c.add_argument("--recusar", type=_cenas, metavar="N,N", help="o usuário não quer a imagem destas cenas; use com --pedido")
     c.add_argument("--pedido", metavar="ARQUIVO", help="o nome do pedido, na pasta; sem --recusar, retoma um pedido parado")
     c.add_argument("--motivo", default="", help="o que ele disse, para o diretor-visual")
@@ -137,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.comando == "produzir":
             from producao.produzir import produzir
             feito, linhas = produzir(a.pasta, a.gerador, a.minutos, a.mesmo_assim,
-                                     (a.pedido, a.recusar or [], a.motivo) if a.pedido else None)
+                                     (a.pedido, a.recusar or [], a.motivo) if a.pedido else None, a.diretor_terminou)
             if feito is not None:
                 return feito
         else:

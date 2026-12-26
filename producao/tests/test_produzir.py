@@ -427,3 +427,144 @@ def test_real_images_need_the_approval_in_the_name(tmp_path):
     assert nomear("real") == (pedido.nome, True) and nomear("real", "b" * 64)[0].endswith("-NAO-APROVADO")
     (tmp_path / "trabalho/aprovacoes" / f"{pedido.nome}.json").write_text("{}", encoding="utf-8")
     assert nomear("real")[0].endswith("-NAO-APROVADO")  # registro danificado não aprova
+
+
+# ---- um diretor por pedido, e nenhum travamento calado
+def gravar_plano(pasta, nome, cenas, **campos):
+    (direcao(pasta, nome) / "plano.json").write_text(json.dumps({**campos, "cenas": cenas}, ensure_ascii=False), encoding="utf-8")
+
+
+def trabalho(saida):
+    """O número que o diretor recebeu, igual no texto dele e no que a sessão deve rodar depois."""
+    n = int(re.findall(r"“terminei”: (\d+)", saida)[-1])
+    assert f"--diretor-terminou pedido-1.json:{n}" in saida
+    return n
+
+
+@pytest.mark.parametrize("campos", [{}, {"terminei": None}])
+def test_half_written_plan_never_calls_a_second_director(tmp_path, campos):
+    nome = gravar(tmp_path, novo_pedido())
+    n = trabalho(rodar(tmp_path)[1])
+    assert json.loads((direcao(tmp_path, nome) / "plano.json").read_text(encoding="utf-8")) == {"terminei": None, "cenas": {}}
+    plano = ideias(2)
+    gravar_plano(tmp_path, nome, {"1": plano["1"]}, **campos)  # só as ideias da cena 1
+    for _ in range(2):
+        codigo, saida = rodar(tmp_path)
+        assert codigo == AGENTE and "[novo]" not in saida and "rascunhos:" not in saida and trabalho(saida) == n
+        assert "[já avisado] diretor-visual: escrever as ideias (cenas 1, 2)" in saida and "(cenas 2)" in saida
+    gravar_plano(tmp_path, nome, plano, terminei=n)
+    codigo, saida = rodar(tmp_path)
+    assert saida.count("[novo]") == 1 and "escolher os rascunhos (cenas 1, 2)" in saida and trabalho(saida) > n
+    n = trabalho(saida)
+    plano["1"].update(escolha=[1, 1])  # só a escolha da cena 1
+    gravar_plano(tmp_path, nome, plano, **campos)
+    for _ in range(2):
+        codigo, saida = rodar(tmp_path)
+        assert codigo == AGENTE and "[novo]" not in saida and "imagens:" not in saida and trabalho(saida) == n
+    plano["2"].update(escolha=[2, 1])
+    gravar_plano(tmp_path, nome, plano, terminei=n)
+    codigo, saida = rodar(tmp_path)
+    assert saida.count("[novo]") == 1 and "conferir as imagens finais (cenas 1, 2)" in saida
+
+
+def test_complete_plan_waits_for_the_signal_of_that_job(tmp_path):
+    nome = gravar(tmp_path, novo_pedido())
+    n = trabalho(rodar(tmp_path)[1])
+    for terminei in (None, n + 1, True, 0):
+        gravar_plano(tmp_path, nome, ideias(2), terminei=terminei)
+        codigo, saida = rodar(tmp_path)
+        assert codigo == AGENTE and "[novo]" not in saida and "rascunhos:" not in saida and "falta só o diretor" in saida
+    assert "escolher os rascunhos" in rodar(tmp_path, "--diretor-terminou", f"pedido-1.json:{n}")[1]
+    # O aviso atrasado de um diretor anterior não fecha o trabalho do atual.
+    assert "[novo]" not in rodar(tmp_path, "--diretor-terminou", f"pedido-1.json:{n}")[1]
+    assert rodar(tmp_path, "--diretor-terminou", "pedido-1.json")[0] == 2
+    assert rodar(tmp_path, "--diretor-terminou", "pedido-9.json:1")[0] == 1
+
+
+def com_dois_vetos(pasta, nome):
+    ate_a_revisao(pasta, nome)
+    revisar(pasta, nome, [2])
+    rodar(pasta)
+    plano = ler_plano(pasta, nome)
+    plano["2"].update(escolha=[2, 1], final_conferido=[2, 1])
+    escrever_plano(pasta, nome, plano)
+    assert "julgar as imagens (cenas 2)" in rodar(pasta)[1]
+    revisar(pasta, nome, [2])
+    codigo, saida = rodar(pasta)
+    assert codigo == AGENTE and "[novo] diretor-visual: escrever as ideias (cenas 2)" in saida
+    return saida
+
+
+def test_refused_idea_names_the_word_and_the_third_time_stops(tmp_path):
+    nome = gravar(tmp_path, novo_pedido())
+    saida = com_dois_vetos(tmp_path, nome)
+    plano = ler_plano(tmp_path, nome)
+    plano["2"]["prompts"].append("old clock face on a stone tower")
+    for vez in (1, 2, 3):
+        gravar_plano(tmp_path, nome, plano, terminei=trabalho(saida))
+        codigo, saida = rodar(tmp_path)
+        assert codigo == AGENTE and saida.count("[novo]") == 1 and "rascunhos:" not in saida
+        assert "a ideia 3 (“old clock face on a stone tower”) foi recusada pela palavra “face”" in saida
+        assert ("este pedido parou" if vez == 3 else f"tentativa {vez} de 3") in saida
+    assert "3 vezes seguidas sem resolver" in saida and "diretor-visual:" not in saida
+    codigo, saida = rodar(tmp_path)
+    assert codigo == 1 and "clock face" in (tmp_path / "saida/resumo.txt").read_text(encoding="utf-8")
+    # Retomado, ele tem novas tentativas; com a ideia corrigida, segue.
+    codigo, saida = rodar(tmp_path, "--pedido", "pedido-1.json")
+    assert codigo == AGENTE and "[novo] diretor-visual" in saida and "tentativa" not in saida and "“face”" in saida
+    plano["2"]["prompts"][2] = "old clock dial on a stone tower"
+    gravar_plano(tmp_path, nome, plano, terminei=trabalho(saida))
+    codigo, saida = rodar(tmp_path)
+    assert "rascunhos: 1 a gerar" in saida and "[novo] diretor-visual: escolher os rascunhos (cenas 2)" in saida
+
+
+def test_no_choice_is_told_and_does_not_hold_the_next_order(tmp_path):
+    nome = gravar(tmp_path, novo_pedido())
+    outro = gravar(tmp_path, novo_pedido(id=2, titulo="Outro"))
+    rodar(tmp_path)
+    escrever_plano(tmp_path, nome, ideias(2))
+    saida = rodar(tmp_path)[1]
+    n = max(map(int, re.findall(r"pedido-1.json:(\d+)", saida)))
+    for vez in (1, 2, 3):  # o agente acaba sem escrever nada; quem avisa é a sessão
+        codigo, saida = rodar(tmp_path, "--diretor-terminou", f"pedido-1.json:{n}")
+        assert codigo == AGENTE and saida.count("[novo]") == 1 and "cena 1: nenhuma escolha feita" in saida
+        n += 1
+    assert "este pedido parou" in saida and "[já avisado] diretor-visual: escrever as ideias" in saida
+    escrever_plano(tmp_path, outro, ideias(2, " b"))
+    assert "[novo] diretor-visual: escolher os rascunhos" in rodar(tmp_path)[1]
+
+
+def test_solved_job_clears_the_attempts_and_a_stopped_order_makes_no_voice(tmp_path):
+    nome = gravar(tmp_path, novo_pedido())
+    saida = rodar(tmp_path)[1]
+    for _ in range(2):
+        saida = rodar(tmp_path, "--diretor-terminou", f"pedido-1.json:{trabalho(saida)}")[1]
+    assert "tentativa 2 de 3" in saida and "cena 1: não está no plano.json" in saida
+    outra = shutil.copytree(tmp_path, tmp_path.with_name("outra-parada"))
+    codigo, saida2 = rodar(outra, "--diretor-terminou", f"pedido-1.json:{trabalho(saida)}")
+    assert "este pedido parou" in saida2 and "narração:" not in saida2 and not itens(outra)
+    gravar_plano(tmp_path, nome, ideias(2), terminei=trabalho(saida))
+    saida = rodar(tmp_path)[1]
+    assert "tentativa" not in saida
+    assert "tentativa 1 de 3" in rodar(tmp_path, "--diretor-terminou", f"pedido-1.json:{trabalho(saida)}")[1]
+
+
+def test_second_invalid_review_is_asked_again_too(tmp_path):
+    nome = gravar(tmp_path, novo_pedido())
+    ate_a_revisao(tmp_path, nome)
+    onde, _ = revisao(tmp_path, nome)
+    for resposta in ("Tudo ótimo!", "Gostei de tudo."):
+        (onde / "parecer.md").write_text(resposta, encoding="utf-8")
+        assert "[novo] revisor-visual" in rodar(tmp_path)[1]
+
+
+@pytest.mark.parametrize("gente", ["human", "humans", "figure", "figures", "lady", "ladies", "bride", "teen", "farmer", "astronaut", "woman"])
+def test_words_for_people(gente):
+    assert produzir._GENTE.search(f"a {gente} near the sea") and not produzir._GENTE.search("humane canteen configured by the shady bridge")
+
+
+@pytest.mark.parametrize("nota", ["11", "10,5", "95/10"])
+def test_score_above_ten_approves_nothing(nota):
+    with pytest.raises(aprovacao.ParecerInvalido, match="de 0 a 10"):
+        aprovacao.ler_parecer(tabela([1, 2]).replace("| 9 |", f"| {nota} |", 1), [1, 2])
+    assert aprovacao.ler_parecer(tabela([1]).replace("| 9 |", "| 10/10 |"), [1]) == (True, {})

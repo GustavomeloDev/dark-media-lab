@@ -238,3 +238,6 @@ A nuvem encerra em 30 min um comando em segundo plano. Depois de 16 min nada nov
 
 **2026-12-25 · Modelos em 12 conexões e conferência da rede por endereço.**
 A nuvem só guarda a cópia pronta da máquina se a preparação acabar em uns 5 minutos. Com 12 conexões, os 13 GB levaram 45 s. O Hugging Face manda baixar de um endereço que varia, então `conferir-rede` o descobre na hora e diz qual falhou.
+
+**2026-12-26 · Um diretor por pedido, com um trabalho numerado.**
+O plano pela metade parecia um plano novo, e o comando pedia outro diretor com o primeiro ainda trabalhando. Agora cada trabalho tem um número e fica aberto até o diretor gravar esse número em `terminei`, ou a sessão avisar que o agente acabou (`--diretor-terminou`), porque um agente pode cair sem escrever nada. Se ele acabar sem resolver, o motivo volta num pedido novo; três vezes seguidas param o pedido, em vez de repetir o mesmo aviso para sempre.
