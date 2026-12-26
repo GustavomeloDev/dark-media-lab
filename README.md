@@ -270,3 +270,7 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 **v0.2 — segurança do banco (testado):** migrações Alembic com linha de base compatível com bancos da v0.1, inicialização que nunca aplica migração pendente sozinha, backups verificados com nome único, restauração com confirmação, backup prévio automático e reversão se o resultado falhar; tela "Banco de dados" e CLI `python -m app.dbtools`.
 
 **Depende de credencial ou da próxima etapa:** chamada real ao Claude (código pronto e testado com cliente simulado), YouTube Data/Analytics, TikTok/Instagram, ElevenLabs, geração de imagem/vídeo, analytics, monetização, publicação automática. Detalhes em `docs/ARQUITETURA.md §3`.
+
+## Licença
+
+Código sob a licença [MIT](LICENSE). A fonte Inter ([OFL 1.1](producao/fontes/LEIA.md)) e a voz de referência ([CC0](producao/vozes/LEIA.md)) têm licença própria. Os modelos e programas externos não são distribuídos aqui; as licenças deles estão em [`producao/README.md`](producao/README.md#licenças).
