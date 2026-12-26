@@ -11,7 +11,8 @@ from producao.atual import CONFLITO
 from producao.pedido import Pedido
 
 SITUACOES = {"pronto": "PRONTO", "revisar": "REVISAR", "falha": "FALHA", "invalido": "INVÁLIDO", "repetido": "REPETIDO",
-             "substituido": "SUBSTITUÍDO"}
+             "substituido": "SUBSTITUÍDO", "aguardando": "AGUARDANDO", "parado": "PARADO"}
+SEM_APROVACAO = "falta o “VÍDEO APROVADO” do revisor-visual para este arquivo"
 DURACAO_MAX_S = 90
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -53,7 +54,7 @@ def novo(pedido: Pedido, gerador: str, avisos: list[str]) -> dict:
     return {"tipo": "dml-relatorio-producao", "versao": 1, "situacao": None, "erro": None,
             "pedido": {"arquivo": pedido.arquivo, "id": pedido.id, "titulo": pedido.titulo,
                        "aprovado_em": pedido.aprovado_em, "integridade": pedido.integridade},
-            "gerador": gerador, "inicio": agora(), "fim": None, "segundos": None, "video": None,
+            "revisao": None, "gerador": gerador, "inicio": agora(), "fim": None, "segundos": None, "video": None,
             "folha": None, "refazer": None, "etapas": [], "frases": [], "cenas": [], "legendas": [], "pendencias": [], "avisos": avisos}
 
 
@@ -88,6 +89,11 @@ def concluir(rel: dict, nome: str, sha: str, tempos: dict, frases: list, imagens
     rel["situacao"] = "revisar" if rel["pendencias"] else "pronto"
 
 
+def marcar(rel: dict, nome: str, aprovado: bool, exige: bool) -> dict:
+    """O mesmo relatório, dizendo se o revisor aprovou exatamente este MP4. `exige`: o vídeo é para valer."""
+    return {**rel, "video": {**rel["video"], "arquivo": f"{nome}.mp4"}, "revisao": {"aprovado": aprovado, "exige": exige}}
+
+
 def atualizar(rel: dict, arquivo: str, conflito: str | None, comando: str) -> dict:
     """O mesmo relatório, com o que pode ter mudado na pasta desde que o vídeo foi feito."""
     return {**rel, "pedido": {**rel["pedido"], "arquivo": arquivo}, "refazer": rel["refazer"] and comando,
@@ -101,10 +107,16 @@ def _uma_linha(texto: str) -> str:
 
 def texto(rel: dict) -> str:
     p, v = rel["pedido"], rel["video"]
-    t = [f"{SITUACOES[rel['situacao']]}: {_uma_linha(p['titulo'])}", "",
+    revisao = rel.get("revisao") if v else None
+    faixa = ["NÃO APROVADO: " + SEM_APROVACAO + ". Não publique.", ""]
+    t = [*(faixa if revisao and revisao["exige"] and not revisao["aprovado"] else []),
+         f"{SITUACOES[rel['situacao']]}: {_uma_linha(p['titulo'])}", "",
          f"Pedido:   {p['arquivo']} (roteiro {p['id']}, aprovado em {p['aprovado_em'] or 'data não informada'})"]
     if v:
         t.append(f"Vídeo:    {v['arquivo']}, {tempo(v['duracao_s'])}")
+        if revisao:
+            t.append(f"Revisão:  VÍDEO APROVADO pelo revisor-visual, para o SHA-256 {v['sha256']}" if revisao["aprovado"]
+                     else f"Revisão:  NÃO APROVADO, {SEM_APROVACAO}")
     if rel["folha"]:
         t.append(f"Folha:    {rel['folha']['arquivo']}, com um quadro de cada cena para conferir as imagens")
     if rel["erro"]:

@@ -220,3 +220,24 @@ O vídeo 3 foi recusado pelo usuário: mãos deformadas junto à boca em três c
 
 **2026-12-25 · 8 passos na imagem final, e não 4.**
 Com a mesma semente a composição é a mesma, mas em 4 passos a pele e os tecidos saem com grão e manchas coloridas. Custa uns 25 s a mais por imagem num processador com cálculo em 16 bits. Os 4 passos ficam para os rascunhos.
+
+**2026-12-25 · `produzir` conduz por arquivos e não chama agentes.**
+O comando faz o que é da máquina, guarda o estado e termina dizendo que agente falta e com que texto. A sessão chama os agentes (`.claude/skills/produzir/SKILL.md`). Assim a ordem, os vetos e a retomada são testáveis sem agentes, e o texto que o revisor recebe é sempre o mesmo, sem a opinião do diretor.
+
+**2026-12-25 · A imagem do vídeo é o próprio arquivo aprovado.**
+Antes, a fila recebia o prompt e a semente e pintava de novo. Agora a imagem final é um item da fila desde o começo, e a montagem confere o SHA-256 que o revisor viu.
+
+**2026-12-25 · A aprovação é de um arquivo, pelo SHA-256, e o nome diz quando ela falta.**
+MP4 com imagens de verdade sai com `-NAO-APROVADO` no nome e um aviso no alto do relatório, em qualquer comando. Só o `VÍDEO APROVADO` para aquele SHA-256 tira a marca; se o arquivo mudar, ela volta. O vídeo do gerador falso, em `rodar`, mantém o nome antigo: o relatório dele já diz que é teste e que não foi aprovado. O registro protege de engano, e não de quem edite os arquivos de propósito.
+
+**2026-12-25 · Rascunhos em rodadas: 2 ideias × 1 semente por cena.**
+Ideias diferentes ajudam mais do que outra semente da mesma ideia. São 14 imagens num vídeo de 7 cenas, em vez de 28; só a cena sem candidato bom ganha mais.
+
+**2026-12-25 · Blocos de 24 minutos.**
+A nuvem encerra em 30 min um comando em segundo plano. Depois de 16 min nada novo começa, e em 24 o que estiver em andamento é parado; os itens prontos ficam guardados. Aumentar o limite no ambiente dependeria de uma configuração que o repositório não controla.
+
+**2026-12-25 · Modelos em 12 conexões e conferência da rede por endereço.**
+A nuvem só guarda a cópia pronta da máquina se a preparação acabar em uns 5 minutos. Com 12 conexões, os 13 GB levaram 45 s. O Hugging Face manda baixar de um endereço que varia, então `conferir-rede` o descobre na hora e diz qual falhou.
+
+**2026-12-26 · Um diretor por pedido, com um trabalho numerado.**
+O plano pela metade parecia um plano novo, e o comando pedia outro diretor com o primeiro ainda trabalhando. Agora cada trabalho tem um número e fica aberto até o diretor gravar esse número em `terminei`, ou a sessão avisar que o agente acabou (`--diretor-terminou`), porque um agente pode cair sem escrever nada. Se ele acabar sem resolver, o motivo volta num pedido novo; três vezes seguidas param o pedido, em vez de repetir o mesmo aviso para sempre.

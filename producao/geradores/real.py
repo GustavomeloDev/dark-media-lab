@@ -33,9 +33,12 @@ IDENTIDADE = {
                "tamanho": list(imagens.TAMANHO)},
     "montagem": {"gerador": "pillow+ffmpeg", "versao": montagem.VERSAO, "fontes": [s[:16] for s in montagem.SHA256.values()]},
 }
+PASSOS_RASCUNHO = 4  # metade do tempo; a mesma semente dá a mesma composição nos 8 da imagem final
+IDENTIDADE["rascunho"] = {**IDENTIDADE["imagem"], "passos": PASSOS_RASCUNHO}
 # Tempo máximo do processo: (fixo, por item), em segundos. Medido em 4 núcleos, com dois processos: carregar leva de 15 a
-# 40 s; narrar uma frase, até 40 s; conferir, até 15 s; uma imagem, de 35 a 140 s, conforme o processador. A folga é de umas 3 vezes, porque a máquina da nuvem varia.
-LIMITES = {"narracao": (180, 60), "conferencia": (180, 30), "imagem": (240, 400), "montagem": (180, 30)}
+# 40 s; narrar uma frase, até 40 s; conferir, até 15 s; uma imagem
+# de 4 passos, de 27 a 150 s, conforme o processador, e o dobro com 8. A folga é de umas 3 vezes, porque a máquina da nuvem varia.
+LIMITES = {"narracao": (180, 60), "conferencia": (180, 30), "imagem": (300, 700), "rascunho": (300, 400), "montagem": (180, 30)}
 _modelo = None
 
 
@@ -63,9 +66,13 @@ def _memoria_livre() -> int:
 
 def processos(etapa: str) -> int:
     """Voz e conferência: dois ao mesmo tempo, se couberem, com metade dos núcleos cada. As etapas nunca se cruzam."""
-    if etapa in ("imagem", "montagem"):
+    if etapa in ("imagem", "rascunho", "montagem"):
         return 1  # um só já usa todos os núcleos
     return max(1, min(2, (os.cpu_count() or 1) // 2, int(_memoria_livre() // MEMORIA[etapa])))
+
+
+def rapido() -> bool:
+    return imagens._faz_16_bits()
 
 
 def _carregar_voz(pasta: Path):
@@ -94,7 +101,9 @@ def preparar(etapa: str, processos: int = 1) -> None:
         from producao.geradores.ouvintes import Ouvintes
         _modelo = Ouvintes(pasta, threads)
         return
-    if etapa == "imagem":
+    if etapa in ("imagem", "rascunho"):
+        if etapa == "rascunho":
+            imagens.PASSOS = PASSOS_RASCUNHO
         _modelo = imagens.Pintor(pasta / "realvis")
         return
     import torch

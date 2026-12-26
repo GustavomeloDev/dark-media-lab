@@ -24,7 +24,53 @@ python3.12 -m venv .venv-producao
 .venv-producao/bin/python -m producao baixar-modelos
 ```
 
-`baixar-modelos` é o único comando que usa a internet. Traz 13 GB em partes de 64 MB, continua de onde parou se for interrompido e confere o SHA-256 de cada arquivo com a lista fixa em [`modelos.json`](modelos.json). Os modelos ficam em `producao/modelos/`, fora do Git, ou na pasta indicada em `DML_MODELOS`.
+`baixar-modelos` e `conferir-rede` são os únicos comandos que usam a internet. O primeiro traz 13 GB por 12 conexões, continua de onde parou se for interrompido e confere o SHA-256 de cada arquivo com a lista fixa em [`modelos.json`](modelos.json). Os modelos ficam em `producao/modelos/`, fora do Git, ou na pasta indicada em `DML_MODELOS`.
+
+### Tudo de uma vez, na nuvem
+
+```bash
+bash producao/preparar-nuvem.sh
+```
+
+Instala o ffmpeg, as bibliotecas e os modelos em `/opt/dml`, fora do repositório. Do zero, levou 55 s (com o ffmpeg já instalado; o download dele, à parte, levou 34 s e corre junto com o resto); repetido, menos de 1 s. Se algo falhar, mostra o endereço que a rede não deixou usar.
+
+### Endereços de rede
+
+```bash
+python3 -m producao conferir-rede
+```
+
+| Endereço | Para quê | Na lista padrão de pacotes da nuvem? |
+|---|---|---|
+| `archive.ubuntu.com`, `security.ubuntu.com` | ffmpeg | sim |
+| `pypi.org`, `files.pythonhosted.org` | bibliotecas | sim |
+| `download.pytorch.org` | índice do PyTorch para processador | **não** |
+| `download-r2.pytorch.org` | de onde o arquivo do PyTorch vem, por indicação do índice | **não** |
+| `huggingface.co` | modelos: arquivos pequenos e o desvio dos grandes | **não** |
+| `us.aws.cdn.hf.co` | modelos: os 9 arquivos grandes, por desvio | **não**, e pode variar |
+
+O último é o que apareceu em 25/12/2026, em todas as tentativas. O Hugging Face pode mandar para outro; `conferir-rede` segue o desvio de cada arquivo e mostra o nome real do que falhou.
+
+## Produzir um vídeo para publicar
+
+Anexe os pedidos a uma sessão da nuvem e escreva **produzir**. A sessão segue [`.claude/skills/produzir/SKILL.md`](../.claude/skills/produzir/SKILL.md) e só mostra o vídeo com o `VÍDEO APROVADO` do revisor. Por baixo está um comando só, repetido até acabar:
+
+```bash
+/opt/dml/venv/bin/python -m producao produzir producao/pedidos
+```
+
+1. Voz e conferência, enquanto o diretor escreve 2 ideias por cena.
+2. Rascunhos de 4 passos; o diretor escolhe com a imagem ampliada. Só a cena sem candidato bom ganha outra rodada.
+3. Imagens finais de 8 passos, conferidas pelo diretor e julgadas pelo revisor. Um veto manda só aquela cena de volta. Depois de 2 vetos, só ideias sem pessoas; no terceiro, o pedido para, com a explicação, e a fila segue.
+4. Montagem com **os próprios arquivos aprovados**, conferidos pelo SHA-256.
+5. O revisor julga o MP4. Aprovado, ele perde o `-NAO-APROVADO` do nome e ganha uma cópia leve (540x960, com som, menos de 3 MB).
+
+O comando não chama agentes: ele termina dizendo quem falta, em que pasta e com que texto. Há no máximo um diretor por pedido: o plano só é usado quando ele grava `terminei` com o número do trabalho, ou quando a sessão informa com `--diretor-terminou` que o agente acabou. Se ele acabar sem resolver, recebe o motivo de volta (por exemplo, qual ideia foi recusada e por qual palavra); na terceira vez seguida, o pedido para e a fila segue. O revisor recebe uma pasta só com as imagens, a narração e o texto na tela; nada do diretor. O pedido mais adiantado tem prioridade: o primeiro vídeo aprovado não espera o segundo.
+
+- **Blocos.** A nuvem encerra em 30 min um comando em segundo plano. Cada bloco não começa nada depois de 16 min e para aos 24 (`--minutos`); o próximo continua.
+- **Processador lento.** Sem cálculo em 16 bits, ele mostra a previsão, não gera nada e espera a resposta. `--mesmo-assim` vale para os pedidos daquela previsão.
+- **Recusar uma cena.** `--pedido ARQUIVO --recusar N --motivo "…"`: volta ao diretor, e a contagem de vetos recomeça. Só `--pedido` retoma um pedido parado.
+- **Imagem trocada com `refazer --cena`** não vale aqui: a próxima montagem volta à imagem aprovada. Use `--recusar`.
 
 ## Usar
 
@@ -60,6 +106,9 @@ Para gerar de verdade, use o Python do ambiente criado acima:
 | 2 | Comando errado, pasta sem pedidos ou ffmpeg ausente |
 | 3 | Tudo gerado, mas há vídeo `-REVISAR` |
 | 4 | Já há um comando em andamento na pasta |
+| 10 | Só em `produzir`: falta um agente ou a sessão; a saída diz o quê |
+| 11 | Só em `produzir`: acabou o tempo do bloco; rode de novo |
+| 12 | Só em `produzir`: processador lento; pergunte ao usuário |
 | 130 | Interrompido; rode de novo para continuar |
 
 ## Mais de um pedido do mesmo roteiro
@@ -80,10 +129,11 @@ Com três ou mais pedidos, um é substituído se houver outro com data mais nova
 
 ## O que aparece na pasta
 
-- `saida/pedido-<id>-<código>.mp4`, com `-REVISAR` no fim se alguma frase ficou pendente. O código vem do pedido: uma nova versão do roteiro não apaga o vídeo anterior.
+- `saida/pedido-<id>-<código>.mp4`, com `-REVISAR` no fim se alguma frase ficou pendente e `-NAO-APROVADO` se as imagens são de verdade e o revisor-visual não aprovou exatamente este arquivo. O relatório diz a mesma coisa na primeira linha. O código vem do pedido: uma nova versão do roteiro não apaga o vídeo anterior.
 - `saida/pedido-<id>-<código>-relatorio.txt` e `.json` ([exemplo em texto](exemplo-relatorio.txt), [exemplo em JSON](exemplo-relatorio.json)).
 - `saida/pedido-<id>-<código>-cenas.jpg`: a folha de cenas, com um quadro numerado de cada cena, para você conferir as imagens. Só com a montagem real.
 - `saida/resumo.txt` e `.json`: a situação de cada arquivo da fila, atualizada a cada pedido.
+- `saida/…-leve.mp4` e `…-parecer.md`: a cópia para o celular e o parecer do revisor. Só existem para o vídeo aprovado.
 - `trabalho/`: itens prontos, escolhas do `refazer` e registros. Para liberar espaço, apague só `trabalho/itens/`, com a fila parada; tudo será gerado de novo. `trabalho/escolhas/` guarda o que você pediu para refazer.
 
 As duas pastas criam o próprio `.gitignore`.
@@ -143,7 +193,7 @@ O prompt do roteiro sozinho dá uma imagem só, com os defeitos que vierem. Para
 - **`diretor-visual`** escreve ideias diferentes para cada cena, gera várias opções, amplia cada uma e escolhe. Não pede mãos, multidões nem aparelhos, que o gerador erra.
 - **`revisor-visual`** não participou da escolha e só tem um poder: vetar. Olha cada imagem ampliada e, depois, o MP4.
 
-Eles usam `producao/direcao.py`:
+`produzir` conduz os dois. Para trabalhar uma cena à parte, há `producao/direcao.py`:
 
 ```
 python -m producao.direcao rascunhos plano.json           # 4 passos: só para escolher a composição
@@ -172,15 +222,21 @@ Mudou só a montagem? Aumente `VERSAO` em [`geradores/montagem.py`](geradores/mo
 
 Medido com o pedido do vídeo 3 (13 frases, 48 s de narração), numa máquina da nuvem com 4 núcleos, 16 GB e sem placa de vídeo:
 
-| | Tempo | Memória no pico |
-|---|---|---|
-| Narração: 13 frases e mais 10 tentativas | 6 min 58 s | 6,6 GB |
-| Conferência das 23 | 2 min 42 s | 6,8 GB |
-| 7 imagens, processador sem cálculo em 16 bits | 17 min 47 s | 10,4 GB |
-| Montagem | 1 min 18 s | 0,1 GB na etapa principal |
-| **Vídeo do zero, somando as etapas** | **uns 29 min** | |
+| | Processador com cálculo em 16 bits | Sem cálculo em 16 bits | Memória no pico |
+|---|---|---|---|
+| Voz: 13 frases e mais 10 tentativas | 6 min 58 s | igual | 6,6 GB |
+| Conferência das 23 | 2 min 42 s | igual | 6,8 GB |
+| Rascunhos: 7 cenas × 2 ideias × 1 semente = 14 | 6 a 9 min (27 a 39 s cada) | uns 32 min (cerca de 138 s cada) | 10,1 GB |
+| 7 imagens finais, 8 passos | uns 8 min (cerca de 70 s cada) | uns 29 min (cerca de 245 s cada) | 10,4 GB |
+| Montagem | 1 min 18 s | igual | 0,1 GB na etapa principal |
+| Diretor e revisor | 5 a 10 min (estimativa) | igual | |
+| **Do pedido ao vídeo aprovado, sem veto** | **30 a 38 min** | **77 a 83 min, em pelo menos 4 blocos** | |
 
-As imagens dependem do processador que a nuvem entregar. Com cálculo em 16 bits (`amx_bf16` ou `avx512_bf16` em `/proc/cpuinfo`), cada uma levou 41 s em 4 passos; sem ele, uns 2 min 30 s. Os tempos acima também são em 4 passos; com os 8 atuais, cada imagem demora cerca do dobro, e a escolha do diretor (rascunhos e revisão) é tempo à parte. O vídeo inteiro ainda não foi medido assim. Na primeira vez depois que a nuvem religa a máquina, some uns 5 min para ler o modelo do disco. O programa percebe qual é o caso e usa o cálculo mais rápido para a máquina.
+Voz, conferência, montagem e o tempo de cada imagem foram medidos; o total é a soma, e ainda não foi medido de uma vez só. O caso sem 16 bits foi simulado numa máquina que tem esse cálculo, com `DML_SEM_16_BITS=1`: dois blocos de rascunhos levaram 279 e 273 s para 2 imagens cada, e as 2 finais, 491 s. Como a voz sai enquanto o diretor escreve, o total tende a ser um pouco menor.
+
+- Cada rodada a mais, por causa de um veto, soma por cena uns 3 min com 16 bits e uns 9 sem, fora os agentes.
+- O processador é o que a nuvem entregar; aparece em `/proc/cpuinfo` como `amx_bf16` ou `avx512_bf16`. O programa percebe e usa o cálculo mais rápido.
+- Na primeira vez depois que a nuvem religa a máquina, some uns 5 min para ler o modelo do disco.
 
 O tempo depende de quantas frases são reprovadas. O que limita a voz é a velocidade da memória da máquina; mais processos não ajudam. Não rode outra coisa pesada junto: com um só núcleo ocupado por outro programa, a voz ficou várias vezes mais lenta.
 
@@ -191,7 +247,11 @@ O tempo depende de quantas frases são reprovadas. O que limita a voz é a veloc
 - O texto na tela tem lugar fixo e pode cobrir um rosto da imagem. A folha de cenas mostra isso; `refazer --cena N` gera outra.
 - O gerador de imagem erra aparelhos, mãos e o número de pessoas. Confira cada cena.
 - Nomes estrangeiros são lidos como em português e reprovados com mais frequência (“Duke”).
-- `rodar` e `refazer` só funcionam no Linux.
+- `produzir`, `rodar` e `refazer` só funcionam no Linux.
+- A aprovação guardada protege de engano: o programa lê o parecer que a sessão salvou, e não tem como provar quem o escreveu.
+- “Sem pessoas” é conferido por uma lista de palavras em inglês. Um prompt que sugere gente com outras palavras passa por ela, e um inocente (“clock face”) é barrado, com aviso; quem decide é o revisor.
+- Um plano sem o campo `terminei` vale assim que resolver todas as cenas pedidas. O programa já cria o arquivo com o campo; isso só acontece se o diretor o apagar.
+- O revisor vê quadros, e não ouve: som e fala dependem da conferência automática e de você.
 - Pedidos colocados na pasta durante a execução entram no próximo `rodar`.
 - `trabalho/` só cresce; não há limpeza automática.
 - Não há como voltar a uma versão anterior depois de `refazer`.
