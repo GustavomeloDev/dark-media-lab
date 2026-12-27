@@ -1,0 +1,13 @@
+import sys,time;S=__import__('os').environ['ESTUDIO'];sys.path.insert(0,S+'/pmain')
+from pathlib import Path
+from producao.geradores import imagens as I
+p=I.Pintor(Path(S+'/modelos3/realvis')); I.PASSOS=6
+F="plain light gray studio background, soft light, realistic photograph"
+B="Full body photograph from behind of an elderly man with long white hair, wearing a dark red hooded cloak down to the ground, one arm raised high holding up a tall wooden staff, very long wide sleeve, "+F
+R="Close-up portrait of an elderly hebrew prophet with olive skin and long white beard, dark red hood over his head, calm determined eyes, head and shoulders only, dark stormy sky blurred behind, warm golden rim light, realistic photograph, 85mm lens"
+C="Dark silhouettes of ancient Egyptian war chariots pulled by horses charging across the desert at dusk, huge dust clouds, backlit deep orange sky, wide shot, realistic photograph"
+P="Full body photograph from behind of {}, walking away, robe down to the ground, "+F
+T=[("sil1",'Pure black silhouettes of a long line of ancient cavalry riders with spears on horseback on the crest of a desert dune, far away, huge dust cloud behind them, strong backlight, glowing deep orange dusk sky, epic wide cinematic shot, realistic photograph',3),("sil2",'Pure black silhouette of a two-wheeled ancient war chariot pulled by two galloping horses, driver standing, seen exactly from the side, strong backlight, thick glowing orange dust, dusk, epic cinematic photograph',5),("sil3",'Pure black silhouettes of a long line of ancient cavalry riders with spears on horseback on the crest of a desert dune, far away, huge dust cloud behind them, strong backlight, glowing deep orange dusk sky, epic wide cinematic shot, realistic photograph',8),("sil4",'Pure black silhouette of a two-wheeled ancient war chariot pulled by two galloping horses, driver standing, seen exactly from the side, strong backlight, thick glowing orange dust, dusk, epic cinematic photograph',12),("sil5",'Pure black silhouettes of a long line of ancient cavalry riders with spears on horseback on the crest of a desert dune, far away, huge dust cloud behind them, strong backlight, glowing deep orange dusk sky, epic wide cinematic shot, realistic photograph',21),("sil6",'Pure black silhouette of a two-wheeled ancient war chariot pulled by two galloping horses, driver standing, seen exactly from the side, strong backlight, thick glowing orange dust, dusk, epic cinematic photograph',33)]
+for n,q,s in T:
+    if Path(f'ep/{n}.png').exists(): continue
+    t=time.time();p.pintar(q,s).save(f'ep/{n}.png');print(n,round(time.time()-t),flush=True)
