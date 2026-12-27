@@ -244,3 +244,9 @@ O plano pela metade parecia um plano novo, e o comando pedia outro diretor com o
 
 **2026-12-26 · Rede do ambiente: os desvios conhecidos do Hugging Face e mais `*.cdn.hf.co`.**
 A lista só com nomes exatos falhou na preparação automática do `dark-media-lab`: o download foi desviado para `us.gcp.cdn.hf.co`, que nos testes nunca tinha aparecido como desvio. O curinga cobre os próximos desvios sem abrir a rede inteira, e o SHA-256 de cada arquivo continua sendo conferido com a lista fixa.
+
+**2026-12-26 · Objeto coberto pelo texto: muda a ideia, e não a semente.**
+No vídeo 4, 36 dos 54 rascunhos foram para uma cena em que o título cobria a Lua. Agora a primeira rodada já pede a posição numa ideia e tira o objeto da outra. O diretor registra no plano o rascunho coberto e a palavra do objeto; em 2 rodadas da mesma cena, só valem ideias novas sem essa palavra. O registro é do diretor porque só ele vê a imagem; quem conta é o programa, que guarda tudo no estado, para um plano reescrito não zerar a conta. Duas escolhas para não trocar economia por qualidade nem por parada: o rascunho já visto e não coberto continua valendo, e um registro errado é avisado, mas não conta nem gasta tentativa. Os limites de vetos e de rodadas não mudaram.
+
+**2026-12-26 · Lua sem horizonte.**
+Pedir a posição por palavras não basta para a Lua. Em 25 rascunhos com o gerador de verdade e o texto do vídeo por cima, o título ou o detalhe cobriu a Lua em 13 dos 17 com paisagem embaixo, mesmo pedindo “just above the horizon”, e em 1 dos 8 sem horizonte (janela, céu liso, acima das nuvens). O sol ficou livre nos 4 rascunhos pintados. São poucas imagens, com 1 a 3 sementes por ideia: orientam o diretor, mas não provam a economia num vídeo.

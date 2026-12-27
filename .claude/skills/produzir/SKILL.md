@@ -68,6 +68,8 @@ a folha, o relatório e o parecer. Diga que o revisor aprovou e que **a decisão
 
 - Só mostre ao usuário um vídeo com `VÍDEO APROVADO`. Um arquivo com `-NAO-APROVADO` no nome nunca é entregue como pronto.
 - Não renomeie MP4, não edite `trabalho/producao/` nem `trabalho/aprovacoes/`, e não use `rodar` para contornar um veto.
+- Se o título ou a legenda cobrir o objeto em destaque em 2 rodadas da mesma cena, o comando só aceita ideias novas sem ele. Quem
+  registra é o diretor, no `plano.json`; não registre por ele.
 - Um veto manda só aquela cena de volta. Depois de 2 vetos na mesma cena, o comando só aceita ideia sem pessoas; no terceiro, o
   pedido para e a fila segue.
 - Não rode outra coisa pesada junto: a voz fica várias vezes mais lenta.

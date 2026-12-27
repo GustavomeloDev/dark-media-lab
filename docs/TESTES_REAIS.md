@@ -1,6 +1,6 @@
 # Testes reais da produção de vídeo
 
-Resultados da entrega 5, com voz, imagens e agentes de verdade, em 26/12/2026. Tudo foi produzido numa só sessão, no ambiente `gu-melo`, e não no `dark-media-lab`. Os números vêm dos relatórios das sessões. O que eles não trazem está como “não informado”, sem estimativa. As somas podem diferir em 1 s das parcelas, por arredondamento.
+Resultados da entrega 5, com voz, imagens e agentes de verdade, em 26/12/2026. Os pedidos 3 e 4 foram produzidos numa só sessão, no ambiente `gu-melo`; o vídeo 5, em outra, no `dark-media-lab`. Os números vêm dos relatórios das sessões. O que eles não trazem está como “não informado”, sem estimativa. As somas podem diferir em 1 s das parcelas, por arredondamento.
 
 ## Vídeo 3, versão de teste — pedido 3 (bocejo)
 
@@ -83,7 +83,40 @@ A previsão era de 30 a 38 min, sem veto. Dois terços dos rascunhos foram para 
 
 **Não informado:** tipo de processador.
 
-## O que apareceu na execução
+## Vídeo 5 — primeira produção completa no `dark-media-lab`
+
+**Resultado:** publicado em <https://youtube.com/shorts/X5lc8HX7_GE>, com 40,1 s.
+
+**Condições:** processador com cálculo em 16 bits. A sessão abriu com os 13 GB de modelos já guardados (31 arquivos); o `preparar-nuvem.sh` levou 3,3 s e não baixou nada.
+
+| Etapa | Tempo |
+|---|---|
+| Narração | 7:11 |
+| Conferência da fala | 2:52 |
+| Rascunhos | 20:22 |
+| Imagens finais | 11:48 |
+| Montagem | 0:58 |
+| **Soma de máquina** | **43:11** |
+| **Do início à entrega** | **52 min** |
+
+| Cena | Rascunhos | Rodadas | Vetos do revisor |
+|---|---|---|---|
+| 1 | 2 | 1 | 0 |
+| 2 | 4 | 2 | 1: folhas secas fundidas |
+| 3 | 4 | 2 | 0 |
+| 4 | 4 | 2 | 0 |
+| 5 | 4 | 2 | 0 |
+| 6 | 2 | 1 | 0 |
+| 7 | 4 | 2 | 0 |
+| **Total** | **24** | **12** | **1** |
+
+- Imagens finais: 10.
+- Revisores: 3, sem nenhum parecer inválido.
+- `--diretor-terminou`: 9 usos.
+
+**A queda de 54 rascunhos, no vídeo 4, para 24 veio do tema, e não de uma mudança na ferramenta.** Os dois vídeos usaram as mesmas regras; as da entrega “menos rascunhos” vieram depois do vídeo 5. No vídeo 4, 36 dos 54 rascunhos foram para a cena da Lua.
+
+## O que apareceu na execução dos pedidos 3 e 4
 
 - **Reinício do contêiner.** Às 06:11, durante a produção dos pedidos 3 e 4, ele derrubou o bloco 19. A produção retomou de onde estava. Causa desconhecida.
 - **Contagem da narração.** O relatório do pedido 4 registra 8 áudios novos, mas pelos blocos foram 14. Os 6 feitos antes do reinício parecem ter ficado fora da conta.
@@ -92,9 +125,8 @@ A previsão era de 30 a 38 min, sem veto. Dois terços dos rascunhos foram para 
 
 ## Ambiente `dark-media-lab`
 
-Só foi aberto numa sessão de teste, sem produzir vídeo. A preparação automática parou porque o Hugging Face desviou o download para `us.gcp.cdn.hf.co`, que não estava liberado. O script rodado de novo levou 32,5 s. O endereço e `*.cdn.hf.co` já foram acrescentados.
+Na primeira sessão, só de teste, a preparação automática parou porque o Hugging Face desviou o download para `us.gcp.cdn.hf.co`, que não estava liberado. O script rodado de novo levou 32,5 s. O endereço e `*.cdn.hf.co` já foram acrescentados. A sessão do vídeo 5 abriu pronta, com os modelos guardados.
 
 ## Pendente
 
-- Primeira produção completa no `dark-media-lab`.
-- Confirmar que uma sessão nova abre com os modelos já guardados, sem baixar de novo.
+- Medir a entrega “menos rascunhos” num vídeo com objeto em destaque. A referência é a cena 6 do vídeo 4: 36 rascunhos, 6 rodadas e 1 veto.

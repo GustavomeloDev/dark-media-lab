@@ -28,6 +28,7 @@ VETOS_SEM_PESSOAS, VETOS_PARAR = 2, 3
 TENTATIVAS_DIRETOR = 3  # trabalhos seguidos que ele termina sem resolver
 SEM_CAMPO = object()
 RODADAS_SEM_PESSOAS, RODADAS_PARAR = 3, 5  # de rascunhos, sem o diretor aprovar nenhum
+RODADAS_COBERTO = 2  # em que o título ou a legenda cobriu o objeto: daí em diante, só ideias novas sem ele
 LEVE_MAX = 3_000_000
 # Segundos, medidos em 4 núcleos: {calcula em 16 bits?: ...}. Os agentes são estimativa.
 IMAGEM_S = {True: {"rascunho": 38, "imagem": 70}, False: {"rascunho": 150, "imagem": 255}}
@@ -36,6 +37,14 @@ _GENTE = re.compile(r"\b(m[ae]n|wom[ae]n|persons?|people|boys?|girls?|child(ren)
                     r"|heads?|shoulders?|hands?|arms?|fingers?|crowds?|scientists?|doctors?|nurses?|students?|workers?|famil(y|ies)"
                     r"|couples?|mothers?|fathers?|friends?|he|she|his|her"
                     r"|humans?|figures?|lad(y|ies)|brides?|teens?|farmers?|astronauts?)\b", re.IGNORECASE)
+# Palavras de estilo, que cabem em qualquer prompt: contadas como objeto, barrariam todas as ideias.
+_NAO_OBJETO = re.compile(r"\b(realistic|photo(graph)?|pictures?|images?|frames?|scenes?|shots?|views?|lens|background|light|close-up|wide"
+                         r"|the|an?|in|on|of|over|with)\b", re.IGNORECASE)
+
+
+def _tem(objeto: str, texto: str) -> bool:
+    """A palavra inteira, no singular ou no plural: “moon” não está em “moonlight”."""
+    return re.search(rf"\b{re.escape(objeto)}(s|es)?\b", texto, re.IGNORECASE) is not None
 
 
 @dataclass(frozen=True)
@@ -76,7 +85,10 @@ class Conducao:
         self.estado.setdefault("diretor", {"n": 0, "aberto": None, "tentativas": 0, "porque": ""})
         self.cenas = {i.cena + 1: i for i in Escolhas(pasta, pedido.id).itens("imagem", imagens_do_pedido(pedido))}
         for n in self.cenas:
-            self.estado["cenas"].setdefault(str(n), {"vetos": 0, "vetadas": [], "motivos": [], "rodadas": 0, "aprovada": None})
+            c = self.estado["cenas"].setdefault(str(n), {"vetos": 0, "vetadas": [], "motivos": [], "rodadas": 0, "aprovada": None})
+            # mostrados: [prompt, semente, rodada]; cobertos: [prompt, semente, objeto]; `conta_desde`: rodadas até ela não contam.
+            for campo, valor in (("mostrados", []), ("cobertos", []), ("conta_desde", 0)):
+                c.setdefault(campo, valor)
         self.p.continuar(self.estado["etapas"], self.estado["novos"], self.estado["inicio"])
 
     def cena(self, n: int) -> dict:
@@ -88,7 +100,8 @@ class Conducao:
 
     # ---- o que o diretor escreveu
     def plano(self) -> dict[int, dict]:
-        """{cena: {"prompts", "sementes", "escolha", "final_conferido"}}. Vazio se ele ainda não escreveu."""
+        """{cena: {"prompts", "sementes", "escolha", "final_conferido", "reprovados"}}. Vazio se ele ainda não escreveu.
+        “reprovados” é opcional e nunca invalida o plano: quem lê é `_cobertos_no_plano`."""
         caminho, self.sinal = self.direcao / "plano.json", None
         if not caminho.exists():
             return {}
@@ -116,10 +129,81 @@ class Conducao:
         return cenas
 
     def rascunhos(self, n: int, plano: dict) -> dict[tuple[int, int], dict]:
-        """{(prompt, semente): tarefa} das ideias que ainda valem: as vetadas saem, e depois de 2 vetos, as com pessoas."""
-        c, estado = plano[n], self.cena(n)
+        """{(prompt, semente): tarefa} das ideias que ainda valem. Saem as vetadas, as que o texto cobriu, as com pessoas depois
+        de 2 vetos e, depois de 2 rodadas cobertas, as ideias novas com o objeto. O rascunho com o objeto que o diretor já viu
+        e não ficou coberto continua valendo: a regra evita pintar mais, não joga fora uma imagem boa."""
+        c, estado, barrados = plano[n], self.cena(n), self.objetos_barrados(n)
+        fora = estado["vetadas"] + [x[:2] for x in estado["cobertos"]]
         return {(k, s): self.p.imagem(q, 1, s, "rascunho") for k, q in enumerate(c["prompts"], 1) for s in c["sementes"]
-                if [q, s] not in estado["vetadas"] and not (estado["vetos"] >= VETOS_SEM_PESSOAS and _GENTE.search(q))}
+                if [q, s] not in fora and not (estado["vetos"] >= VETOS_SEM_PESSOAS and _GENTE.search(q))
+                and not (any(_tem(o, q) for o in barrados) and not self._mostrado(n, q, s))}
+
+    # ---- objeto coberto pelo título ou pela legenda
+    def _mostrado(self, n: int, prompt: str, semente: int) -> bool:
+        return any(x[:2] == [prompt, semente] for x in self.cena(n)["mostrados"])
+
+    def _anotar_mostrados(self, oque: str, cenas: list[int], plano: dict) -> None:
+        """O que o diretor vai abrir neste trabalho; o que ele ainda não tinha visto forma uma rodada. É anotado aqui, e não ao
+        pintar: se o bloco cair entre a folha pronta e o estado gravado, a rodada não se perde nem conta duas vezes."""
+        for n in cenas:
+            if oque == "escolher os rascunhos":
+                vistos = list(self.rascunhos(n, plano))
+            elif oque == "conferir as imagens finais":  # pode ser uma ideia que ele escolheu sem passar pela folha
+                vistos = [self._escolha(n, plano)]
+            else:
+                continue
+            lista = self.cena(n)["mostrados"]
+            rodada = max((r for *_, r in lista), default=0) + 1
+            lista += [[q, s, rodada] for k, s in vistos if not self._mostrado(n, q := plano[n]["prompts"][k - 1], s)]
+
+    def objetos_barrados(self, n: int) -> list[str]:
+        """Os objetos que o texto cobriu em 2 rodadas diferentes. “moon” e “full moon” são o mesmo objeto: conta o nome mais curto."""
+        c = self.cena(n)
+        rodada = {(q, s): r for q, s, r in c["mostrados"] if r > c["conta_desde"]}
+        vistos = [(o, rodada[q, s]) for q, s, o in c["cobertos"] if (q, s) in rodada]
+        return sorted({o for o, _ in vistos if len({r for outro, r in vistos if _tem(o, outro)}) >= RODADAS_COBERTO})
+
+    def _cobertos_no_plano(self, n: int, cena: dict) -> tuple[list[list], list[str]]:
+        """([[prompt, semente, objeto]], registros que não contam e por quê). Um registro ruim nunca segura o pedido."""
+        bons, ruins = [], []
+        lista = cena.get("reprovados") or []
+        for x in lista if isinstance(lista, list) else [lista]:
+            if not isinstance(x, dict) or x.get("motivo") != "coberto":
+                if not isinstance(x, dict):
+                    ruins.append(f"cena {n}: um item de “reprovados” não está no formato pedido e não conta")
+                continue  # outro motivo é só anotação do diretor
+            r, objeto = x.get("rascunho"), x.get("objeto")
+            onde = f"cena {n}: o “coberto” do rascunho {r} não conta, porque"
+            if not (isinstance(r, list) and len(r) == 2 and all(type(i) is int for i in r) and 1 <= r[0] <= len(cena["prompts"])
+                    and self._mostrado(n, q := cena["prompts"][r[0] - 1], r[1])):
+                ruins.append(f"{onde} você ainda não viu esse rascunho")
+            elif not isinstance(objeto, str) or not (objeto := " ".join(objeto.lower().split())) or not _tem(objeto, q):
+                ruins.append(f"{onde} “objeto” deve ser uma palavra do prompt, em inglês")
+            elif not _NAO_OBJETO.sub("", objeto).strip():
+                ruins.append(f"{onde} “{objeto}” não é o nome de um objeto")
+            else:
+                bons.append([q, r[1], objeto])
+        return bons, ruins
+
+    def _anotar_cobertos(self, plano: dict) -> bool:
+        """Guarda no estado o que o diretor registrou: apagar do plano depois não zera a conta, e ler duas vezes não conta
+        em dobro. True se alguma cena passou agora a recusar o objeto."""
+        antes, ruins = {n: self.objetos_barrados(n) for n in self.cenas}, []
+        for n, cena in plano.items():
+            bons, r = self._cobertos_no_plano(n, cena)
+            self.cena(n)["cobertos"] += [x for i, x in enumerate(bons) if x not in self.cena(n)["cobertos"] + bons[:i]]
+            ruins += r
+        d = self.estado["diretor"]
+        ja = d.setdefault("ignorados", [])
+        d["dizer"] = [r for i, r in enumerate(ruins) if r not in ja + ruins[:i]]
+        ja += d["dizer"]
+        for r in d["dizer"]:
+            self.avisar(f"  {r}")
+        agora = {n: self.objetos_barrados(n) for n in self.cenas}
+        for n in self.cenas:
+            if novos := [o for o in agora[n] if o not in antes[n]]:
+                self.avisar(f"  cena {n}: o texto cobriu “{_lista(novos)}” em {RODADAS_COBERTO} rodadas; agora, só ideias novas sem isso")
+        return agora != antes
 
     def sem_pessoas(self, n: int) -> bool:
         """Pelos vetos é regra, e `rascunhos` recusa o resto; pelas rodadas é só o pedido ao diretor."""
@@ -189,9 +273,13 @@ class Conducao:
             return None, None, ("corrigir o plano", faltam, f"O plano.json foi recusado: {erro}. Corrija-o.")
         novas = [n for n in faltam if n not in plano or not self.rascunhos(n, plano)]
         if novas:
+            livres = [n for n in novas if not self.objetos_barrados(n)]
+            onde = "" if livres == novas else f" (só nas cenas {_lista(livres)})"
+            posicao = (f"Se a cena tem um objeto em destaque, como a Lua ou o sol{onde}: uma ideia pede o objeto entre o título e a "
+                       "legenda, com a parte de cima vazia; a outra mostra o assunto sem esse objeto. ") if livres else ""
             return None, None, ("escrever as ideias", novas, (
                 "Escreva o plano.json com 2 ideias diferentes por cena e 1 semente. Se ele já existe, mantenha o que está lá e acrescente "
-                "as ideias novas ao fim de “prompts”. Não gere imagens: o comando gera os rascunhos."))
+                f"as ideias novas ao fim de “prompts”. {posicao}Não gere imagens: o comando gera os rascunhos."))
         sem_escolha = [n for n in faltam if not self._escolha(n, plano)]
         if any(not self._rascunhada(n, plano) for n in sem_escolha):
             return 4, lambda: self._rascunhar(sem_escolha, plano), None
@@ -199,29 +287,36 @@ class Conducao:
             return None, None, ("escolher os rascunhos", sem_escolha, (
                 "Abra as folhas rascunhos-cenaN.jpg e o zoom de cada candidato, em rascunhos/. Grave em “escolha” o [prompt, semente] "
                 "aprovado. Só para a cena sem nenhum rascunho bom, acrescente ideias novas a “prompts” (o melhor) ou mais números a "
-                "“sementes”, e deixe “escolha” como null."))
+                "“sementes”, e deixe “escolha” como null. Se o título ou a legenda cobriu o objeto em destaque, registre em “reprovados”: "
+                "{\"rascunho\": [prompt, semente], \"motivo\": \"coberto\", \"objeto\": \"a palavra do prompt\"}."))
         if any(not self._finalizada(n, plano) for n in faltam):
             return 3, lambda: self._finalizar(faltam, plano), None
         a_conferir = [n for n in faltam if plano[n]["final_conferido"] != plano[n]["escolha"]]
         if a_conferir:
             return None, None, ("conferir as imagens finais", a_conferir, (
                 "Abra, em finais/, o -zoom.jpg e o -video.jpg de cada cena: a imagem de 8 passos muda em detalhes. Se estiver boa, copie "
-                "a “escolha” para “final_conferido”. Se não, troque a “escolha” ou acrescente ideias com “escolha” null."))
+                "a “escolha” para “final_conferido”. Se não, troque a “escolha” ou acrescente ideias com “escolha” null; se o texto cobriu o "
+                "objeto em destaque, registre também em “reprovados”, com o motivo “coberto”."))
         return 0, lambda: self._abrir_revisao_das_imagens(faltam, plano), None
 
     # ---- diretor
     def _preparar_direcao(self) -> None:
         self.direcao.mkdir(parents=True, exist_ok=True)
         self._escrever(self.direcao / "roteiro.md", self._roteiro(True))
+        self._escrever_vetos()
+        if not (plano := self.direcao / "plano.json").exists():  # já com o campo que o diretor preenche ao terminar
+            self._escrever(plano, '{"terminei": null, "cenas": {}}\n')
+
+    def _escrever_vetos(self) -> None:
         t = ["# Vetos", ""]
         for n in self.cenas:
             c = self.cena(n)
             t += [f"- Cena {n}: {m}" for m in c["motivos"]]
             if self.sem_pessoas(n):
                 t.append(f"- Cena {n}: a partir de agora, só ideias SEM PESSOAS (nem rosto, nem parte do corpo).")
+            if o := self.objetos_barrados(n):
+                t.append(f"- Cena {n}: o texto já cobriu “{_lista(o)}” em {RODADAS_COBERTO} rodadas. A partir de agora, só ideias novas SEM isso.")
         self._escrever(self.direcao / "vetos.md", "\n".join(t) + "\n")
-        if not (plano := self.direcao / "plano.json").exists():  # já com o campo que o diretor preenche ao terminar
-            self._escrever(plano, '{"terminei": null, "cenas": {}}\n')
 
     def _escrever(self, caminho: Path, texto: str) -> None:
         dados = texto.encode("utf-8")
@@ -242,6 +337,8 @@ class Conducao:
     # Um diretor por pedido: enquanto o trabalho dele está aberto, nenhum outro é pedido, mesmo com o plano pela metade.
     def _abrir_trabalho(self, oque: str, cenas: list[int], texto: str, plano: dict) -> Passo:
         d = self.estado["diretor"]
+        self._anotar_mostrados(oque, cenas, plano)
+        self._escrever_vetos()  # de novo: a regra do objeto pode ter começado ao fechar o trabalho anterior
         d["n"] = max(d["n"], self.sinal if type(self.sinal) is int else 0) + 1  # nunca um número que já esteja no plano
         antes = [f"O trabalho anterior terminou sem resolver (tentativa {d['tentativas']} de {TENTATIVAS_DIRETOR}): {d['porque']}."
                  ] if d["tentativas"] else []
@@ -249,12 +346,16 @@ class Conducao:
         vetos = [f"A cena {n} já foi vetada {self.cena(n)['vetos']} vez(es); leia vetos.md." for n in cenas if self.cena(n)["vetos"]]
         vazias = [f"A cena {n} agora é SEM PESSOAS: nem rosto, nem parte do corpo, nem palavras como woman, face ou hands."
                   for n in cenas if self.sem_pessoas(n)]
+        cobertas = [f"Na cena {n}, o texto cobriu “{_lista(o)}” em {RODADAS_COBERTO} rodadas: ideia nova, só SEM isso. Mostre o assunto de outro jeito; "
+                    "mudar a semente ou a redação não vale. Um rascunho já pintado e não coberto ainda pode ser escolhido."
+                    for n in cenas if (o := self.objetos_barrados(n))]
+        dizer = [r + "." for r in d.pop("dizer", [])]
         fim = f"Quando tudo estiver pronto, e só então, grave “terminei”: {d['n']} no plano.json."
         d["aberto"] = {"n": d["n"], "oque": oque, "cenas": cenas, "terminou": False, "refeito": 0,
                        "recusas": [r for n in cenas for r in self._recusas(n, plano)],
                        "escolhas": {str(n): plano[n]["escolha"] for n in cenas if n in plano},
                        "texto": " ".join([f"Pasta: {self.direcao}. Leia roteiro.md.", f"Cenas: {_lista(cenas)}.", *antes, texto,
-                                          *recusas, *vetos, *vazias, fim])}
+                                          *recusas, *vetos, *vazias, *cobertas, *dizer, fim])}
         self.gravar()
         return self._passo_do_diretor(d["aberto"])
 
@@ -282,11 +383,15 @@ class Conducao:
         return any(not self._pronto("rascunho", t) for t in self.rascunhos(n, plano).values())
 
     def _recusas(self, n: int, plano: dict) -> list[str]:
-        """As ideias que a regra “sem pessoas” barra, com a palavra."""
-        if n not in plano or self.cena(n)["vetos"] < VETOS_SEM_PESSOAS:
+        """As ideias que as regras “sem pessoas” e “objeto coberto” barram, com a palavra."""
+        if n not in plano:
             return []
-        return [f"cena {n}: a ideia {k} (“{q}”) foi recusada pela palavra “{m[0]}”"
-                for k, q in enumerate(plano[n]["prompts"], 1) if (m := _GENTE.search(q))]
+        ideias, barrados = list(enumerate(plano[n]["prompts"], 1)), self.objetos_barrados(n)
+        gente = [f"cena {n}: a ideia {k} (“{q}”) foi recusada pela palavra “{m[0]}”"
+                 for k, q in ideias if (m := _GENTE.search(q))] if self.cena(n)["vetos"] >= VETOS_SEM_PESSOAS else []
+        return gente + [f"cena {n}: a ideia {k} (“{q}”) foi recusada: tem “{o}”, que o texto já cobriu em {RODADAS_COBERTO} rodadas"
+                        for k, q in ideias if (o := next((o for o in barrados if _tem(o, q)), None))
+                        and not any(x[0] == q for x in self.cena(n)["mostrados"])]
 
     def _motivo(self, n: int, plano: dict) -> str:
         if n not in plano:
@@ -296,6 +401,10 @@ class Conducao:
             porque.append(f"cena {n}: a imagem final não foi confirmada nem trocada")
         elif e and [plano[n]["prompts"][e[0] - 1], e[1]] in self.cena(n)["vetadas"]:
             porque.append(f"cena {n}: a escolha {e} é uma imagem já vetada")
+        elif e and [plano[n]["prompts"][e[0] - 1], e[1]] in [x[:2] for x in self.cena(n)["cobertos"]]:
+            porque.append(f"cena {n}: a escolha {e} é um rascunho que você reprovou porque o texto cobre o objeto")
+        elif e and not porque:
+            porque.append(f"cena {n}: a escolha {e} é uma semente nova de uma ideia com o objeto que o texto cobriu em {RODADAS_COBERTO} rodadas")
         elif not e:
             porque.append(f"cena {n}: nenhuma escolha feita e nenhuma ideia ou semente nova que possa ser pintada")
         return "; ".join(porque)
@@ -305,7 +414,11 @@ class Conducao:
 
     def _fechar(self, t: dict, plano: dict, erro: str) -> None:
         """O diretor terminou. Se não resolveu, conta uma tentativa; no limite, o pedido para em vez de repetir para sempre."""
+        mudou = self._anotar_cobertos(plano)
         d, porque = self.estado["diretor"], self._porque(t, plano, erro)
+        if porque and mudou and not erro:  # a regra do objeto começou agora, e ele não tinha como saber: não gasta uma tentativa
+            d.update(aberto=None, porque="")
+            return self.gravar()
         d.update(aberto=None, porque=porque, tentativas=d["tentativas"] + 1 if porque else 0)
         if d["tentativas"] >= TENTATIVAS_DIRETOR:
             self._parar(f"O diretor-visual terminou {TENTATIVAS_DIRETOR} vezes seguidas sem resolver o trabalho “{t['oque']}”. "
@@ -521,7 +634,7 @@ class Conducao:
             c = self.cena(n)
             if c["aprovada"]:
                 c["vetadas"].append([c["aprovada"]["prompt"], c["aprovada"]["semente"]])
-            c.update(vetos=0, rodadas=0, aprovada=None)
+            c.update(vetos=0, rodadas=0, aprovada=None, conta_desde=max((r for *_, r in c["mostrados"]), default=0))
             c["motivos"].append(f"recusada pelo usuário: {motivo or 'sem detalhe'}")
         if arquivo_comum(self.p._registro()) and (rel := relatorio.ler(self.pasta, self.nome)) and rel["video"]:
             self._desmarcar(rel)

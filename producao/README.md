@@ -79,7 +79,7 @@ O ambiente `dark-media-lab` já existe. Para refazê-lo, nas configurações de 
 
 O `|| true` deixa a sessão abrir mesmo se a preparação falhar, e por isso a falha não aparece sozinha. No começo de cada produção, rode `preparar-nuvem.sh` de novo: ele confere tudo, baixa só o que falta e termina em `PRONTO` ou mostra o endereço barrado.
 
-**Ainda não confirmado:** uma produção completa neste ambiente, e que uma sessão nova abre com os modelos já guardados, sem baixar de novo. O teste real de 26/12/2026 foi em outro ambiente.
+**Confirmado em 26/12/2026:** uma sessão nova abriu com os 13 GB de modelos já guardados (31 arquivos), o `preparar-nuvem.sh` levou 3,3 s sem baixar nada, e o vídeo 5 foi produzido inteiro neste ambiente ([`docs/TESTES_REAIS.md`](../docs/TESTES_REAIS.md)).
 
 ## Produzir um vídeo para publicar
 
@@ -91,6 +91,8 @@ Anexe os pedidos a uma sessão da nuvem e escreva **produzir**. A sessão segue 
 
 1. Voz e conferência, enquanto o diretor escreve 2 ideias por cena.
 2. Rascunhos de 4 passos; o diretor escolhe com a imagem ampliada. Só a cena sem candidato bom ganha outra rodada.
+   - **Objeto em destaque** (a Lua, o sol): já na primeira rodada, uma ideia pede o objeto entre o título e a legenda, e a outra mostra o assunto sem ele.
+   - **Objeto coberto pelo texto.** O diretor registra em `reprovados`, no plano: `{"rascunho": [1, 1], "motivo": "coberto", "objeto": "moon"}`. Em 2 rodadas da mesma cena, só valem ideias novas sem o objeto; o rascunho já visto e não coberto ainda pode ser escolhido. O campo é opcional, e um registro errado é avisado e não conta. Quem reconhece o objeto é a palavra do prompt: “moon” não pega “moonlight”, nem um sinônimo.
 3. Imagens finais de 8 passos, conferidas pelo diretor e julgadas pelo revisor. Um veto manda só aquela cena de volta. Depois de 2 vetos, só ideias sem pessoas; no terceiro, o pedido para, com a explicação, e a fila segue.
 4. Montagem com **os próprios arquivos aprovados**, conferidos pelo SHA-256.
 5. O revisor julga o MP4. Aprovado, ele perde o `-NAO-APROVADO` do nome e ganha uma cópia leve (540x960, com som, menos de 3 MB).
@@ -276,7 +278,7 @@ Voz, conferência, montagem e o tempo de cada imagem foram medidos; o total é a
 | Conferência da fala | 1:57 | 1:21 |
 | Montagem | 0:58 | 1:03 |
 
-Os rascunhos foram de 63% a 71% do tempo de máquina. Os detalhes, por cena, estão em [`docs/TESTES_REAIS.md`](../docs/TESTES_REAIS.md). O vídeo 3 que está no canal é uma versão anterior.
+Os rascunhos foram de 63% a 71% do tempo de máquina. Os detalhes, por cena, estão em [`docs/TESTES_REAIS.md`](../docs/TESTES_REAIS.md). O vídeo 3 que está no canal é uma versão anterior. O vídeo 5, já no `dark-media-lab`, levou 52 min, com 43:11 de máquina e 24 rascunhos: menos por causa do tema, e não de mudança na ferramenta.
 
 - Cada rodada a mais, por causa de um veto, soma por cena uns 3 min com 16 bits e uns 9 sem, fora os agentes.
 - O processador é o que a nuvem entregar; aparece em `/proc/cpuinfo` como `amx_bf16` ou `avx512_bf16`. O programa percebe e usa o cálculo mais rápido.
