@@ -1,0 +1,48 @@
+{
+ "titulo": "O homem que empurrou gelo por 9 horas",
+ "voz": "pm_alex",
+ "velocidade": 1.08,
+ "duracao": 39.6,
+ "falas": [
+  {
+   "fala": "Em 1997, um artista saiu empurrando um bloco de gelo gigante pelas ruas da Cidade do México.",
+   "legenda": "Em 1997,|um artista saiu empurrando|um bloco de gelo GIGANTE|pelas ruas da|Cidade do México.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Sem destino. Sem entrega. Só ele, o gelo, e o asfalto quente.",
+   "legenda": "Sem destino.|Sem entrega.|Só ele, o gelo|e o asfalto quente.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "No começo, o bloco era tão pesado, que ele precisava jogar o corpo inteiro para a frente.",
+   "legenda": "No começo, o bloco|era tão pesado|que ele precisava jogar|o corpo inteiro|para a frente.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "As horas foram passando, e o gelo foi virando um rastro de água.",
+   "legenda": "As horas foram passando,|e o gelo foi virando|um rastro de água.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Ficou menor. E menor. Até caber na ponta do pé.",
+   "legenda": "Ficou menor.|E menor.|Até caber|na ponta do pé.",
+   "pausa": 0.45
+  },
+  {
+   "fala": "Depois de mais de nove horas, só sobrou uma poça.",
+   "legenda": "Depois de mais de|NOVE HORAS,|só sobrou uma poça.",
+   "pausa": 0.55
+  },
+  {
+   "fala": "E pra que tudo isso? O artista, Francis Alís, respondeu no nome da obra: às vezes, fazer alguma coisa não leva a nada.",
+   "legenda": "E pra que tudo isso?|O artista, Francis Alÿs,|respondeu no nome da obra:|às vezes,|fazer alguma coisa|não leva a NADA.",
+   "pausa": 0.5
+  },
+  {
+   "fala": "Só que o gelo sumiu, e quase trinta anos depois, a gente ainda está falando dele.",
+   "legenda": "Só que o gelo sumiu...|e quase 30 anos depois,|a gente ainda|está falando dele.",
+   "pausa": 0.0
+  }
+ ]
+}

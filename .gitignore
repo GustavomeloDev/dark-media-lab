@@ -21,3 +21,6 @@ producao/pedidos/
 # Modelos baixados por `python -m producao baixar-modelos` e o ambiente deles
 producao/modelos/
 .venv-producao/
+
+# Shorts em cartoon: tudo o que é gerado
+cartoon/saida/

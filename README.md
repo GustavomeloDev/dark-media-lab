@@ -5,6 +5,7 @@ Centro de operações local para canais faceless: radar de tendências com dados
 - Arquitetura, APIs disponíveis, banco, fluxo e riscos: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 - Etapas de implementação e plano de 90 dias: [`docs/PLANO.md`](docs/PLANO.md)
 - Registro de decisões: [`docs/DECISOES.md`](docs/DECISOES.md)
+- Shorts em cartoon, desenhados por código: [`cartoon/README.md`](cartoon/README.md)
 
 ## Instalação e execução
 

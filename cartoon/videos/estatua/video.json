@@ -1,0 +1,53 @@
+{
+ "titulo": "Quase pintaram a Estátua da Liberdade",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 34.8,
+ "falas": [
+  {
+   "fala": "Quase pintaram a Estátua da Liberdade! É que ela nasceu de outra cor.",
+   "legenda": "Quase PINTARAM|a Estátua|da LIBERDADE!|É que ela nasceu|de OUTRA cor.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Ela é feita de cobre. Quando foi inaugurada, em Nova York, era marrom, igual a uma moeda!",
+   "legenda": "Ela é feita|de COBRE.|Quando foi inaugurada,|em Nova York,|era MARROM|igual a uma MOEDA!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E a casca é fininha: tem a grossura de duas moedinhas.",
+   "legenda": "E a casca|é FININHA:|tem a grossura|de DUAS moedinhas.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Aí vieram a chuva, o vento, e o ar do mar. E ela foi ficando verde.",
+   "legenda": "Aí vieram a CHUVA,|o VENTO|e o ar do MAR.|E ela foi ficando|VERDE.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Em mil novecentos e seis, o governo quis pintar tudo!",
+   "legenda": "Em 1906,|o governo|quis PINTAR tudo!",
+   "pausa": 0.25
+  },
+  {
+   "fala": "Só que o povo reclamou. E ainda bem!",
+   "legenda": "Só que o povo|RECLAMOU.|E ainda bem!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Porque esse verde é um escudo: ele protege o cobre que está por baixo.",
+   "legenda": "Porque esse VERDE|é um ESCUDO:|ele PROTEGE|o cobre que está|por baixo.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Mais de cem anos depois, a tinta natural continua lá.",
+   "legenda": "Mais de CEM anos|depois,|a TINTA natural|continua lá.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Agora me conta: você prefere ela marrom, ou verde?",
+   "legenda": "Agora me conta:|você prefere ela|MARROM|ou VERDE?",
+   "pausa": 0.0
+  }
+ ]
+}

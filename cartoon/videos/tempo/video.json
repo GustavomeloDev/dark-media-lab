@@ -1,0 +1,38 @@
+{
+ "titulo": "O tempo te engana",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 31.6,
+ "falas": [
+  {
+   "fala": "Você sabia que a Cleópatra viveu mais perto do celular, do que da construção das pirâmides?",
+   "legenda": "VOCÊ SABIA que|a CLEÓPATRA|viveu mais perto|do CELULAR|do que da construção|das PIRÂMIDES?",
+   "pausa": 0.3
+  },
+  {
+   "fala": "É sério! Quando ela nasceu, a Grande Pirâmide já tinha uns dois mil e quinhentos anos.",
+   "legenda": "É sério!|Quando ela nasceu,|a Grande Pirâmide|já tinha uns|2.500 ANOS.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E quando essa pirâmide foi erguida, ainda existiam mamutes, numa ilha gelada do Ártico!",
+   "legenda": "E quando essa pirâmide|foi erguida,|ainda existiam|MAMUTES|numa ilha gelada|do Ártico!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "O tiranossauro viveu mais perto de você, do que do estegossauro. Os dois nunca se viram!",
+   "legenda": "O TIRANOSSAURO|viveu mais perto|de VOCÊ|do que do estegossauro.|Os dois nunca|se viram!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E a família dos tubarões é mais velha que as árvores. Tinha tubarão no mar, e nenhuma árvore na Terra!",
+   "legenda": "E a família|dos TUBARÕES|é mais velha|que as ÁRVORES.|Tinha tubarão no mar|e NENHUMA|árvore na Terra!",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Agora me conta: qual dessas você não sabia?",
+   "legenda": "Agora me conta:|qual dessas|você NÃO SABIA?",
+   "pausa": 0.0
+  }
+ ]
+}
