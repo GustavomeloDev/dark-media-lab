@@ -1,0 +1,14 @@
+{
+ "titulo": "Abertura da Torre Eiffel em papel",
+ "estilo": "papel",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 5.9,
+ "falas": [
+  {
+   "fala": "Em 1925, um golpista conseguiu vender a Torre Eifél. E ela nem era dele!",
+   "legenda": "Em 1925,|um golpista conseguiu|VENDER a Torre Eiffel.|E ela nem era dele!",
+   "pausa": 0.3
+  }
+ ]
+}

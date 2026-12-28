@@ -1,0 +1,88 @@
+// 11 Living data: the skyline is a bar chart, the plane pulls the line. All numbers are invented. Secret ingredient: focus.
+namespace s11 {
+const Col BG("#0A0E16"), GREY("#364257"), GREYT("#8492AB"), WHITE("#F2F5FA"), AMBER("#FFC233"), RED("#FF3F3A");
+inline const Font& big() { static const Font f("fonts/ArchivoBlack-Regular.ttf"); return f; }
+inline const Font& txt() { static const Font f("fonts/Inter.ttf"); return f; }
+inline const Font& mono() { static const Font f("fonts/JetBrainsMono.ttf"); return f; }
+inline float key(float t, std::initializer_list<V2> q) { const V2* a = q.begin(); size_t n = q.size(); if (t <= a[0].x) return a[0].y; for (size_t i = 1; i < n; i++) if (t < a[i].x) return mix(a[i - 1].y, a[i].y, smooth(a[i - 1].x, a[i].x, t)); return a[n - 1].y; }
+
+// THE SECRET INGREDIENT: k 0 = every bar shouts, k 1 = all grey, only the one that matters has colour
+inline Col focus(Col loud, Col quiet, float f, float k) { return mix(loud, mix(quiet, loud, f), k); }
+
+// ---------- the sample data: thousands of lit windows, hour 0 = 20:00 ----------
+const int N = 12, HERO = 7;
+const char* const NAME[N] = {"Harbour", "Old Town", "Market", "Museum", "Airport", "Hillside", "Campus", "Station", "Riverside", "Docks", "Gardens", "Theatre"};
+inline float val(int i, float h) { const float A[N] = {210, 300, 252, 128, 176, 338, 226, 442, 280, 104, 152, 318}, P[N] = {.6f, 1.2f, .2f, -.4f, 2.4f, .9f, 2.9f, 4.2f, 1.0f, .1f, .5f, 2.2f}, W[N] = {2.6f, 2.2f, 1.9f, 2.0f, 3.2f, 2.3f, 2.4f, 2.2f, 2.5f, 3, 2.1f, 1.8f}; float d = (std::min(h, 8.f) - P[i]) / W[i], m = std::max(0.f, h - 8); return (A[i] * std::exp(-d * d) + (i == HERO ? 16 : 4 + 6 * hash((float)i, 3))) * (1 + m * m * (i == HERO ? .3f : .95f)); }
+inline float hour(float t) { return .15f + .45f * std::min(t / 13, 1.f) + 3.6f * easeInOut(prog(t, 14, 6.6f)) + 3.8f * smooth(30.2f, 34, t) + 1.6f * smooth(37.2f, 40.4f, t); }
+struct Now { float v[N], x[N], S; };                                              // value, place on the axis, pixels per thousand
+inline Now now(float t) { Now n; float h = hour(t), p = 0; for (int i = 0; i < N; i++) { n.v[i] = val(i, h); p += std::pow(n.v[i] / 100, 9.f); } float s = smooth(12.8f, 14, t); n.S = mix(415, 520, s) / (100 * std::pow(p, 1 / 9.f)); // places are averaged over half a second, so an overtaking is a quick, smooth swap
+  float rank[N] = {}, sum = 0; if (s > 0) for (int a = 0; a < 13; a++) { float u = a / 6.f - 1, w = 1.02f - u * u, hh = hour(t + u * .3f), v[N]; for (int i = 0; i < N; i++) v[i] = val(i, hh); for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (j != i) rank[i] += w / (1 + std::exp(clamp((v[j] - v[i]) / (.01f * v[i] + .02f), -30, 30))); sum += w; } for (int i = 0; i < N; i++) { float r = sum > 0 ? rank[i] / sum : 0; n.x[i] = 135 + 150 * mix((float)i, r, s); } return n; }
+const float BASE = 868;
+// second series, a line above the bars: people awake
+inline float awake(float x) { float u = (x - 135) / 150; auto p = [](int i) { return 290 + 34 * std::sin(i * 1.9f + .6f) + 20 * std::sin(i * 3.7f); }; int i = (int)std::floor(u); float f = u - i, a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2); return b + .5f * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+inline V2 chart(float h, int i = HERO) { return {190 + h * 158, 800 - val(i, h) * 1.02f}; }
+inline float chartHour(float t) { return 8 * mix(prog(t, 22, 6), easeInOut(prog(t, 22, 6)), .5f); }
+
+// ---------- the flight ----------
+inline V2 plane(float t) {
+  if (t < 12.75f) { float x = mix(-260, 2240, prog(t, .9f, 11.8f)); return {x, awake(x)}; }
+  if (t < 29.2f) { Now n = now(std::min(t, 21.6f)); V2 a{mix(-300, n.x[HERO] + mix(200, -250, smooth(16.1f, 18, t)) + 18 * std::sin(t * 1.3f), easeOut((t - 12.9f) / 1.9f)), clamp(BASE - n.v[HERO] * n.S - 95, 262, 430) + 16 * std::sin(t * 2)}, b = chart(chartHour(t)); if (t < 21.3f) { float o = std::max(0.f, t - 20.5f); return a + V2{1500 * o * o + 200 * o, -60 * o}; } float e = easeOut((t - 21.3f) / .75f); V2 p = b + V2{-420 * (1 - e), -90 * (1 - e)}; return p; }
+  if (t < 35) { float u = (t - 29.2f) / 5.4f; V2 s = chart(8); float x = u < .16f ? mix(s.x, 2200, u / .16f * u / .16f) : mix(-260, 2160, (u - .16f) / .84f); return {x, u < .16f ? s.y - 500 * u : 300 + 270 * std::exp(-std::pow((x - 520) / 300, 2.f)) - 90 * smooth(900, 1500, x)}; }
+  float u = prog(t, 35.1f, 5.2f); return {mix(-300, 1470, easeOut(u) * .35f + u * .65f), 330 - 110 * std::sin(u * 1.9f) + 14 * std::sin(u * 11)}; }
+struct Cam { float x, y, z; };
+inline Cam cam(float t) { V2 p = plane(std::min(t, 12.7f)); float a = smooth(2.6f, 4.4f, t) * (1 - smooth(11, 12.9f, t)); Cam c{mix(960, clamp(p.x + 130, 700, 1240), a), mix(540, 512, a), 1 + .02f * std::sin(t * .3f) + .32f * a};
+  if (t > 13) { c.z = key(t, {{13, 1}, {15.5f, 1}, {18.5f, 1.06f}, {21, 1.03f}}); c.x = key(t, {{13, 960}, {15.5f, 960}, {18.5f, 985}, {21, 1000}}); c.y = 540; }
+  if (t > 20.8f && t < 30) { V2 q = chart(chartHour(t)); float w = smooth(21.2f, 22.8f, t) * (1 - smooth(26, 28, t)); c = {mix(1000, q.x + 190, w), mix(540, 512, w), 1.03f + .29f * w}; }
+  if (t >= 29) { float e = smooth(29, 30, t); c = {mix(1000, 960, e), 540, 1.03f + .05f * smooth(30, 34, t) * (1 - smooth(34, 35.4f, t))}; }
+  if (t > 35) { float w = smooth(35, 40, t); c = {mix(960, 972, w), mix(540, 530, w), 1.03f + .01f * w}; } return c; }
+
+inline string num(float v) { char b[16]; std::snprintf(b, 16, "%d", (int)std::lround(v)); return b; }
+inline void drawPlane(Canvas& c, V2 p, float s, float r) { c.at(p.x, p.y, s, r, [&] { c.fill(poly({{128, 0}, {-104, -66}, {-58, 4}}), RED); c.fill(poly({{128, 0}, {-58, 4}, {-70, 52}, {-30, 22}}), Col("#A31F2A")); c.fill(poly({{128, 0}, {-30, 22}, {-52, 78}}), Col("#FF5A50")); }); }
+
+inline void style(Canvas& c, float t, float k) {
+  const Now n = now(t); const Cam q = cam(t); const float D = smooth(21.3f, 22, t) * (1 - smooth(28.6f, 29.15f, t)), E = smooth(28.95f, 29.9f, t) * (1 - smooth(34.3f, 35.5f, t)), bars = clamp(1 - smooth(20.8f, 21.4f, t) * (t < 28.8f) - E) * (1 - (t > 28.7f) * (1 - smooth(34.3f, 34.6f, t)));
+  // ---------- night: fine grid, stars as scattered points, two outlined skylines ----------
+  c.fill(rect(0, 0, 1920, 1080), gradY(0, 1080, Col("#070A12"), Col("#141C2B")));
+  for (int i = 0; i < 90; i++) { float x = fract(hash((float)i, 1) - t * .004f - q.x * .00002f) * 1920, y = 130 + 520 * hash((float)i, 2); c.fill(circle(x, y, 1 + 1.4f * hash((float)i, 5)), WHITE.alpha(.10f + .16f * hash((float)i, 6) * (1 + std::sin(t * 1.4f + i)))); }
+  for (int L = 0; L < 2; L++) { Path s, f; float st = L ? 92.f : 66.f, off = q.x * (L ? .28f : .14f) + t * (L ? 14 : 7), zz = mix(1, q.z, L ? .35f : .2f); int i0 = (int)std::floor(off / st); s.move(-40, 1100); for (int i = i0 - 1; i < i0 + 32; i++) { float x = (i * st - off) * zz, h = (L ? 130 : 260) + (L ? 250 : 270) * hash((float)i, L + 40.f), y = 880 - h * zz; s.line(x, y); if (hash((float)i, 44) > .6f) { s.line(x + st * zz * .5f, y); s.line(x + st * zz * .5f, y - 44); s.line(x + st * zz * .5f, y); } s.line(x + st * zz, y); } s.line(2100, 1100); c.fill(s, L ? Col("#121A28") : Col("#0E1420")); c.stroke(s, 1.6f, Col("#3A475C", L ? .55f : .35f)); }
+  c.save(); c.translate(960, 540); c.scale(q.z); c.translate(-q.x, -q.y);
+  // ---------- axis: thin lines, the scale recalculates itself ----------
+  float in = easeOut(t / 1.2f); if (bars > .01f) { float M = 520 / n.S; for (int j = 0; j <= 4; j++) { float y = BASE - 130 * j; c.stroke(line(40, y, mix(40, 1900, in), y), j ? 1.2f : 2.4f, Col("#7F8DA6", (j ? .26f : .8f) * bars)); if (j) c.text(mono(), num(M * j / 4), 44, y - 9, 17, GREYT.alpha(in * bars), 0); } }
+  // ---------- bars = buildings ----------
+  float px = plane(t).x, hero = smooth(12.8f, 13.6f, t); int order[N], m = 0; for (int i = 0; i < N; i++) if (i != HERO) order[m++] = i; order[m] = HERO;
+  if (bars > .01f) for (int o = 0; o < N; o++) { int i = order[o]; float f = mix(1 - smooth(60, 92, std::fabs(n.x[i] - px)), i == HERO ? 1.f : 0.f, hero); float g = t < 6 ? spring((t - .25f - i * .13f) * .8f) : 1; float h = n.v[i] * n.S * g * bars, x = n.x[i], w = 100, y = BASE - h; if (h < 1) continue; 
+    Col body = focus(AMBER, GREY, f, k), lit = mix(AMBER, Col("#FFE9A8"), .7f); Path tower = rect(x - w / 2, y, w, h); if (i % 4 == 1) tower = poly({{x - 50, BASE}, {x - 50, y + 26}, {x - 26, y + 26}, {x - 26, y}, {x + 26, y}, {x + 26, y + 26}, {x + 50, y + 26}, {x + 50, BASE}}); if (i % 4 == 2) tower = poly({{x - 50, BASE}, {x - 50, y + 34}, {x + 50, y}, {x + 50, BASE}});
+    c.a = bars; if (f > .05f && k > .05f) c.sheet(.42f * f * k, 26 * q.z, ADD, [&] { c.fill(tower, AMBER); }); c.fill(tower, gradY(y, BASE, body, mix(body, BG, .38f)));
+    if (i % 4 == 0 && h > 60) c.stroke(line(x + 22, y, x + 22, y - 40 * g), 3, body); if (i % 4 == 3 && h > 60) c.stroke(arc(x, y, 30, PI, TAU), 3, body);
+    for (int r = 0; y + 44 + r * 24 < BASE - 12; r++) for (int a = 0; a < 5; a++) { bool on = hash(a + i * 9.f, r + std::floor(t * .7f + hash(i + a * 3.f, (float)r) * 7)) > .5f; float wx = x - 40 + a * 17.f, wy = BASE - 30 - r * 24; if (wy < y + 40) continue; c.fill(rect(wx, wy, 11, 14), on ? focus(lit, Col("#5A677D"), f, k) : Col(BG.r, BG.g, BG.b, .5f)); }
+    c.stroke(line(x - w / 2 + 1, BASE, x + w / 2 - 1, BASE), 3, body);
+    float pl = (x - 135) / 150, still = t > 12.8f ? 1 - .8f * (1 - f) * clamp(3 * std::fabs(pl - std::round(pl))) : 1; Col tc = focus(WHITE, GREYT, f, k).alpha(still); c.text(txt(), NAME[i], x, BASE + 36, 26, tc, .5f); if (hero > .3f) c.text(mono(), "#" + num(1 + 11 - (x - 135) / 150), x, BASE + 66, 22, focus(WHITE, Col("#5E6C84"), f, k).alpha(still), .5f);
+    // the number: small and grey, or big and bright
+    float s = mix(28, mix(27, 66 + 16 * hero, f), k); float ly = y - (i % 4 == 0 || i % 4 == 3 ? mix(50, 22, f * k) : 16) - 4; if (i % 4 == 0 || i % 4 == 3) ly = y - 48; Col nc = focus(WHITE, GREYT, f, k).alpha(still); if (f > .5f) nc = mix(nc, AMBER, k); if (g > .15f) { if (f * k > .3f) c.stroke(big().outline(num(n.v[i] * std::min(1.f, g)), x, ly, s, .5f), 9, Col("#0B101A", .8f * f)); c.text(f * k > .3f ? big() : mono(), num(n.v[i] * std::min(1.f, g)), x, ly, s, nc, .5f); } c.a = 1; }
+  // ---------- the red line above the bars ----------
+  { float o = 1 - smooth(12.6f, 13.6f, t); if (o > 0 && t < 14 && t > .9f) { Path l; float e = std::min(px, 2060.f); for (float x = -20; x < e; x += 10) l.line(x, awake(x)); if (l.s.size() && l.s[0].size() > 1) { Path a = l; a.line(e, 470).line(-20, 470).close(); c.fill(a, gradY(230, 470, RED.alpha(.20f * o), RED.alpha(0))); c.stroke(l, 4, RED.alpha(o)); } for (int i = 0; i < N; i++) { float x = 135 + i * 150.f; if (x < px - 40) { float s = spring((px - 40 - x) / 180); c.fill(circle(x, awake(x), 9 * s), BG); c.stroke(circle(x, awake(x), 9 * s), 3.5f, RED.alpha(o)); } } } }
+  // ---------- line chart of one night ----------
+  if (D > .01f) { float H = chartHour(t); for (int j = 0; j <= 4; j++) { float y = 800 - j * 102; c.stroke(line(190, y, 190 + 1264 * easeOut(D), y), j ? 1.2f : 2.4f, Col("#7F8DA6", (j ? .3f : .8f) * D)); c.text(mono(), num(j * 100.f), 172, y + 7, 20, GREYT.alpha(D), 1); } for (int h = 0; h <= 8; h++) { float x = 190 + h * 158.f, on = smooth(.7f, 0, std::fabs(h - H)); char b[8]; std::snprintf(b, 8, "%02d:00", (20 + h) % 24); c.stroke(line(x, 800, x, 812), 2, Col("#7F8DA6", D)); c.text(mono(), b, x, 842, 21, mix(GREYT, WHITE, on).alpha(D), .5f); }
+    for (int i = 0; i < N; i++) { if (i == HERO) continue; Path l; float e = clamp(H + 1.2f, 0, 8); for (float h = 0; h <= e; h += .1f) { V2 p = chart(h, i); l.line(p.x, p.y); } if (l.s[0].size() > 1) c.stroke(l, mix(4, 2.2f, k), focus(i % 2 ? AMBER : Col("#FF8A5C"), Col("#55627A"), 0, k).alpha(D * mix(1, .75f, k))); V2 z = chart(e, i); if (k < .5f) c.text(txt(), NAME[i], z.x + 10, z.y + 6, 18, WHITE.alpha(D * (1 - 2 * k)), 0); }
+    Path l; for (float h = 0; h < H; h += .05f) { V2 p = chart(h); l.line(p.x, p.y); } V2 z = chart(H); l.line(z.x, z.y); if (l.s[0].size() > 1) { Path a = l; a.line(z.x, 800).line(190, 800).close(); c.fill(a, gradY(300, 800, RED.alpha(.26f * D * k), RED.alpha(0))); if (k > .05f) c.sheet(.7f * k * D, 12, ADD, [&] { c.stroke(l, 8, RED); }); c.stroke(l, 6, RED.alpha(D)); }
+    c.stroke(line(z.x, z.y + 30, z.x, 800), 1.6f, RED.alpha(.7f * D)); 
+    if (H > 4.25f) { V2 p = chart(4.2f); float s = spring((H - 4.25f) * 1.2f); c.fill(circle(p.x, p.y, 11 * s), WHITE.alpha(D)); c.stroke(line(p.x, p.y - 18, p.x, p.y - 18 - 44 * s), 2, WHITE.alpha(D)); c.text(txt(), "Peak at 00:12", p.x, p.y - 76, 26, WHITE.alpha(D * clamp(s)), .5f); }
+    float o = D * smooth(21.8f, 22.4f, t); c.text(big(), num(val(HERO, H)), z.x + 116, z.y + 18, mix(34, 78, k), mix(WHITE, AMBER, k).alpha(o), 0); c.text(txt(), "Station, thousand windows", z.x + 118, z.y - 56, 22, WHITE.alpha(o * .85f), 0); }
+  // ---------- one square = one thousand windows ----------
+  if (E > .01f) { const int CX = 23, CY = 20; const float cell = 27; Now z = now(t > 32 ? 35.5f : 20.9f); float bw = 100, bh = z.v[HERO] * z.S * (t > 32 ? 1 : .01f), bx = z.x[HERO]; float w = mix(bw, CX * cell, E), h = mix(bh, CY * cell, E), x = mix(bx - 50, 210, E), y = mix(BASE - bh, BASE - CY * cell - 10, E); float gap = clamp(E * 2 - 1); int left = 0; Path on, off, gone; static const vector<int> stay = [] { vector<int> s(460), id(460); for (int i = 0; i < 460; i++) id[i] = i; std::sort(id.begin(), id.end(), [](int a, int b) { return hash((float)a, 77) < hash((float)b, 77); }); for (int i = 0; i < 38; i++) s[id[i]] = 1; return s; }();
+    for (int j = 0; j < CY; j++) for (int i = 0; i < CX; i++) { float sx = x + w * i / CX, sy = y + h * j / CY, sw = w / CX, sh = h / CY, g = 3 * gap; float cross = sx + 34 + 60 * hash((float)i, (float)j); bool dark = t > 32.5f ? !stay[j * CX + i] : (t > 30.05f && px > cross && !stay[j * CX + i]); if (!dark) left++; Path r = rect(sx + g, sy + g, sw - 2 * g + (gap < .01f), sh - 2 * g + (gap < .01f)); if (!dark) on.add(r); else { off.add(r); float a = px - cross; if (a < 70 && t < 32.5f) { float f = 1 - a / 70, d = 6 * f; gone.add(rect(sx + g - d, sy + g - d, sw - 2 * g + 2 * d, sh - 2 * g + 2 * d)); } } }
+    float a = smooth(29.1f, 29.5f, t) * (1 - smooth(35.1f, 35.5f, t)); if (k > .05f) c.sheet(.5f * k * a, 16, ADD, [&] { c.fill(on, AMBER); }); c.fill(off, focus(AMBER, GREY, 0, k).alpha(a * mix(.45f, 1, k))); c.fill(on, AMBER.alpha(a)); c.fill(gone, Col("#FFF0C0", .9f * a)); c.stroke(line(x - 20, BASE, x + w + 20, BASE), 2.4f, Col("#7F8DA6", a)); if (left > 460) left = 460;
+    float o = smooth(29.4f, 30, t) * (1 - smooth(34.2f, 34.6f, t)), nx = 930; c.text(big(), num((float)left), nx - 8, 640, mix(90, 300, k), mix(WHITE, AMBER, k).alpha(o), 0); c.text(txt(), "thousand windows still lit in Station", nx, 712, 38, WHITE.alpha(o), 0); c.fill(rect(nx, 752, 26, 26), AMBER.alpha(o)); c.text(txt(), "one square = one thousand windows", nx + 42, 775, 27, GREYT.alpha(o), 0); float bar = 760; c.fill(rect(nx, 812, bar, 8), GREY.alpha(o)); c.fill(rect(nx, 812, bar * left / 460, 8), AMBER.alpha(o)); }
+  // ---------- finale: the line over the whole skyline ----------
+  auto tail = [&](float from, float secs) { Path l; float a0 = std::max(from, t - secs); int m = 60; for (int i = 0; i <= m; i++) { V2 p = plane(mix(a0, t, i / (float)m)); l.line(p.x, p.y); } for (int i = 1; i <= m; i++) c.stroke(line(l.s[0][i - 1].x, l.s[0][i - 1].y, l.s[0][i].x, l.s[0][i].y), 4, RED.alpha(easeOut(i / (float)m))); };
+  if (t > 35.15f) tail(35.12f, 6); else if (t > 30.15f && t < 35) tail(30.12f, 1.5f); else if (t > 12.95f && t < 21.3f) tail(12.92f, 1.1f);
+  if (t > .9f) { V2 a = plane(t), v = a - plane(t - .04f); if ((t > 12.75f && t < 12.8f) || (t > 35 && t < 35.15f) || (t >= 21.3f && t < 21.35f) || (t > 30.05f && t < 30.12f)) v = {1, 0}; float r = clamp(std::atan2(v.y, std::max(std::fabs(v.x), 7.f)), -.9f, .9f); drawPlane(c, a, .78f * mix(1, 1 / q.z, .4f), r); }
+  c.restore();
+  // ---------- headline, clock, legend: always readable ----------
+  c.fill(rect(0, 0, 1920, 150), gradY(60, 150, Col("#070A12", .92f), Col("#070A12", 0))); struct T { float a, b; const char* s; }; const T H[5] = {{0, 13, "Which district is still awake?"}, {13, 21.2f, "The night turns the ranking around"}, {21.2f, 29.3f, "One night in Station"}, {29.3f, 34.8f, "Now watch the lights go out"}, {34.8f, 41, "Before sunrise, one tower stays on top"}};
+  for (auto& s : H) { float o = smooth(s.a, s.a + .5f, t) * (1 - smooth(s.b - .35f, s.b, t)); if (s.b > 40) o = smooth(s.a, s.a + .5f, t); if (o > 0) { string h = s.s; c.text(big(), h, 60, 78 + 14 * (1 - o), 42, WHITE.alpha(o), 0); } }
+  { float w = txt().width("Sample data", 25); c.stroke(rrect(60, 96, w + 28, 36, 18), 1.6f, GREYT); c.text(txt(), "Sample data", 74, 123, 25, Col("#A9B4C6"), 0); float x = 60 + w + 60; c.fill(rect(x, 105, 18, 18), focus(AMBER, AMBER, 1, k)); c.text(txt(), "windows lit, thousands", x + 28, 123, 25, Col("#A9B4C6"), 0); if (t < 12.8f) { float y = x + 60 + txt().width("windows lit, thousands", 25); c.stroke(line(y, 114, y + 26, 114), 4, RED); c.text(txt(), "people awake", y + 38, 123, 25, Col("#A9B4C6"), 0); } }
+  { float h = D > .5f ? chartHour(t) : hour(t); int mi = (int)std::lround((20 + h) * 60) % 1440; char b[8]; std::snprintf(b, 8, "%02d:%02d", mi / 60, mi % 60); c.text(mono(), b, 1758, 92, 58, WHITE, 1); float u = clamp(h / 10); c.stroke(circle(1820, 72, 34), 2, GREYT); c.stroke(arc(1820, 72, 34, -PI / 2, -PI / 2 + TAU * std::max(.01f, u)), 6, WHITE); c.fill(circle(1820, 72, 20), Col("#C9D3E3")); c.fill(circle(1820 - 26 + 46 * u, 66, 20), Col("#0A0E17")); }
+  c.vignette(.25f);
+}
+}

@@ -5,7 +5,7 @@ Centro de operações local para canais faceless: radar de tendências com dados
 - Arquitetura, APIs disponíveis, banco, fluxo e riscos: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 - Etapas de implementação e plano de 90 dias: [`docs/PLANO.md`](docs/PLANO.md)
 - Registro de decisões: [`docs/DECISOES.md`](docs/DECISOES.md)
-- Shorts em cartoon, desenhados por código: [`cartoon/README.md`](cartoon/README.md)
+- Shorts desenhados por código, em vários estilos: [`cartoon/README.md`](cartoon/README.md)
 
 ## Instalação e execução
 
@@ -243,7 +243,7 @@ Na tela do roteiro, o bloco **Produção do vídeo** mostra o botão **Baixar pe
 
 O mesmo bloco avisa quando o texto na tela ou o prompt de imagem passa dos limites (título de 30 caracteres, detalhe de 60, prompt de 45 palavras). Os avisos também aparecem na prévia do pacote. Eles nunca impedem aprovar nem baixar, e nada é cortado: roteiros antigos continuam funcionando.
 
-O pedido vira as falas de um Short em cartoon com `python3 cartoon/pedido.py pedido-12.json NOME`; o prompt de imagem não é usado nesse método. A pasta `cartoon/` é um projeto à parte, para a sessão na nuvem: o aplicativo funciona sem ela e sem ffmpeg. Veja [`cartoon/README.md`](cartoon/README.md).
+O pedido vira as falas de um Short com `python3 cartoon/pedido.py pedido-12.json NOME`; o prompt de imagem não é usado nesse método. A pasta `cartoon/` é um projeto à parte, para a sessão na nuvem: o aplicativo funciona sem ela e sem ffmpeg. Veja [`cartoon/README.md`](cartoon/README.md).
 
 ### Publicar com o calendário
 
@@ -255,7 +255,7 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 .venv/bin/python -m pytest -q
 ```
 
-649 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 38 de pedido de produção e limites do vídeo, 21 de cópia no calendário, atalhos e serviços de conteúdo, 3 da ligação com os Shorts em cartoon). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+650 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 38 de pedido de produção e limites do vídeo, 21 de cópia no calendário, atalhos e serviços de conteúdo, 4 dos Shorts desenhados por código). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 

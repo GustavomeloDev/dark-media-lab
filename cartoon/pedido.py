@@ -35,7 +35,7 @@ def legenda(texto, limite=20):
 def video(pedido):
     falas = [dict(fala=' '.join(c['narracao'].split()), legenda=legenda(c['narracao']), pausa=.3) for c in pedido['cenas']]
     estimativa = round(sum(len(f['fala']) for f in falas) / 15 + .3 * len(falas) + 1.5, 1)
-    return dict(titulo=pedido['roteiro']['titulo'], voz='pm_alex', velocidade=1.1, duracao=estimativa, falas=falas)
+    return dict(titulo=pedido['roteiro']['titulo'], estilo='cartoon', voz='pm_alex', velocidade=1.1, duracao=estimativa, falas=falas)
 
 if __name__ == '__main__':
     if len(sys.argv) != 3:
@@ -45,6 +45,7 @@ if __name__ == '__main__':
         sys.exit(f'Crie antes o vídeo: bash cartoon/novo.sh {sys.argv[2]}')
     try:
         v = video(ler(sys.argv[1]))
+        v['estilo'] = json.loads((destino / 'video.json').read_text(encoding='utf8')).get('estilo', 'cartoon')
     except ValueError as e:
         sys.exit(f'Pedido recusado: {e}')
     (destino / 'video.json').write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding='utf8')
