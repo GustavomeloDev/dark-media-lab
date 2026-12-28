@@ -39,5 +39,15 @@ def test_every_video_has_its_files():
     for folder in videos:
         data = json.loads((folder / "video.json").read_text(encoding="utf-8"))
         assert data["falas"] and data["duracao"] > 0
-        assert f"FIM = {data['duracao']:.1f}f" in (folder / "filme.cpp").read_text(encoding="utf-8")
-        assert (folder / "som.py").exists()
+        if data["estilo"] == "grafico":
+            assert "def quadro(t)" in (folder / "filme.py").read_text(encoding="utf-8")
+        else:
+            assert f"FIM = {data['duracao']:.1f}f" in (folder / "filme.cpp").read_text(encoding="utf-8")
+            assert (folder / "som.py").exists()
+
+
+def test_every_listed_style_has_an_example():
+    listed = [line.split("|")[1].strip() for line in (ROOT / "cartoon" / "estilos" / "README.md").read_text(encoding="utf-8").splitlines()
+              if line.startswith("| ") and line.split("|")[1].strip().isdigit()]
+    assert listed == [f"{i:02d}" for i in range(1, 17)]
+    assert all((ROOT / "cartoon" / "estilos" / f"s{n}.h").exists() for n in listed)

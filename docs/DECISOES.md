@@ -247,3 +247,6 @@ A lista só com nomes exatos falhou na preparação automática do `dark-media-l
 
 **2026-12-27 · Os vídeos passam a ser desenhados por código, e a fila com imagens por IA sai.**
 O vídeo 4 levou 1 h 12 min, 54 deles só com imagens, contra menos de 1 min para gerar de novo um Short em cartoon já desenhado. Saíram `producao/`, a skill `produzir`, os agentes diretor-visual e revisor-visual e `docs/CONFERENCIA.md`. As decisões acima sobre a fila ficam como registro. O custo é não haver mais imagem realista nem a dupla conferência da fala: no cartoon, a transcrição só aponta trechos para ouvir. O pedido do aplicativo continua valendo e vira as falas do Short com `cartoon/pedido.py`. Para voltar atrás, reverta o commit da retirada.
+
+**2026-12-27 · Os Shorts aceitam outros estilos, e não só o cartoon.**
+Entraram os 16 exemplos e os prompts do AnyStyle, o estilo gráfico do canal de economia, em Python, e as aberturas em papel e em quadrinhos. O formato é sempre 1080x1920. O estilo gráfico tem motor próprio porque nasceu assim e já foi aprovado; juntar os dois exigiria refazer o visual.

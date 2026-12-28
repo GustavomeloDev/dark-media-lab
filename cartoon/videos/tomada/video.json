@@ -1,0 +1,54 @@
+{
+ "titulo": "Tirar tudo da tomada economiza quanto?",
+ "estilo": "grafico",
+ "voz": "pm_alex",
+ "velocidade": 1.08,
+ "duracao": 34.0,
+ "falas": [
+  {
+   "fala": "Dizem que a luzinha da tevê come quinze por cento da sua conta de luz.",
+   "legenda": "Dizem que|a luzinha da TV|come 15%|da sua conta de luz.",
+   "pausa": 0.22
+  },
+  {
+   "fala": "Só que esse número é de dois mil e oito!",
+   "legenda": "Só que esse número|é de 2008!",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Então a gente refez a conta. Tevê em espera: três reais e cinquenta por ano.",
+   "legenda": "Então a gente|refez a conta.|TV em espera:|R$ 3,50 por ano.",
+   "pausa": 0.22
+  },
+  {
+   "fala": "Videogame em repouso: mais três reais.",
+   "legenda": "Videogame em repouso:|mais R$ 3.",
+   "pausa": 0.22
+  },
+  {
+   "fala": "Os dois juntos dão sete reais. No ano inteiro! Isso é economia de palito.",
+   "legenda": "Os dois juntos|dão R$ 7.|No ano inteiro!|Isso é|economia de palito.",
+   "pausa": 0.4
+  },
+  {
+   "fala": "Mas tem um vilão: o decodificador antigo da tevê por assinatura.",
+   "legenda": "Mas tem um vilão:|o decodificador antigo|da TV por assinatura.",
+   "pausa": 0.22
+  },
+  {
+   "fala": "Desligado no botão, ele gastava quase o mesmo que ligado.",
+   "legenda": "Desligado no botão,|ele gastava|quase o mesmo|que ligado.",
+   "pausa": 0.22
+  },
+  {
+   "fala": "Dá sessenta e seis reais por ano, só esperando. Esse vale tirar da tomada!",
+   "legenda": "Dá R$ 66 por ano,|só esperando.|Esse vale|tirar da tomada!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E na sua casa, qual aparelho nunca desliga?",
+   "legenda": "E na sua casa,|qual aparelho|nunca desliga?",
+   "pausa": 0.22
+  }
+ ]
+}
