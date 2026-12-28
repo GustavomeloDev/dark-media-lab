@@ -15,10 +15,9 @@ logs/*.log
 dark_media_lab.egg-info/
 backups/
 
-# Fila de produção: pedidos, áudios, imagens, vídeos e registros
+# Sobras da fila antiga, retirada em 27/12/2026, em cópias que ainda têm esses arquivos
 producao/pedidos/
 
-# Modelos baixados por `python -m producao baixar-modelos` e o ambiente deles
 producao/modelos/
 .venv-producao/
 

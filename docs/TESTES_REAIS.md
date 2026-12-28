@@ -1,5 +1,7 @@
 # Testes reais da produção de vídeo
 
+> Registro histórico. A ferramenta destes testes foi retirada em 27/12/2026 e está no Git até o commit `76ae715`. Os vídeos agora são feitos com [`cartoon/`](../cartoon/README.md).
+
 Resultados da entrega 5, com voz, imagens e agentes de verdade, em 26/12/2026. Tudo foi produzido numa só sessão, no ambiente `gu-melo`, e não no `dark-media-lab`. Os números vêm dos relatórios das sessões. O que eles não trazem está como “não informado”, sem estimativa. As somas podem diferir em 1 s das parcelas, por arredondamento.
 
 ## Vídeo 3, versão de teste — pedido 3 (bocejo)

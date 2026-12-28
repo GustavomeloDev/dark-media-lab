@@ -243,7 +243,7 @@ Na tela do roteiro, o bloco **Produção do vídeo** mostra o botão **Baixar pe
 
 O mesmo bloco avisa quando o texto na tela ou o prompt de imagem passa dos limites (título de 30 caracteres, detalhe de 60, prompt de 45 palavras). Os avisos também aparecem na prévia do pacote. Eles nunca impedem aprovar nem baixar, e nada é cortado: roteiros antigos continuam funcionando.
 
-Os pedidos são lidos pela fila de produção, na pasta `producao/`. Ela é um projeto à parte, para a sessão na nuvem: o aplicativo funciona sem ela e sem ffmpeg. Veja `producao/README.md`.
+O pedido vira as falas de um Short em cartoon com `python3 cartoon/pedido.py pedido-12.json NOME`; o prompt de imagem não é usado nesse método. A pasta `cartoon/` é um projeto à parte, para a sessão na nuvem: o aplicativo funciona sem ela e sem ffmpeg. Veja [`cartoon/README.md`](cartoon/README.md).
 
 ### Publicar com o calendário
 
@@ -255,7 +255,7 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 .venv/bin/python -m pytest -q
 ```
 
-646 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 38 de pedido de produção e limites do vídeo, 21 de cópia no calendário, atalhos e serviços de conteúdo). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
+649 testes (50 da v0.1, 32 de migração/backup/restauração, 5 de codificação UTF-8, 53 de segurança local, 55 de contas de usuário, 118 de login e sessão, 38 de token CSRF, 73 de redefinição de senha, 139 do pacote JSON, 24 de fatos-chave e afirmações, 38 de pedido de produção e limites do vídeo, 21 de cópia no calendário, atalhos e serviços de conteúdo, 3 da ligação com os Shorts em cartoon). Os testes usam só bancos temporários e falham se `data/dml.db` ou `data/backups` mudarem.
 
 ## Status da v0.1 (MVP)
 
@@ -274,4 +274,4 @@ Na tela do item, **Preencher com dados do roteiro** completa só título e legen
 
 ## Licença
 
-Código sob a licença [MIT](LICENSE). A fonte Inter ([OFL 1.1](producao/fontes/LEIA.md)) e a voz de referência ([CC0](producao/vozes/LEIA.md)) têm licença própria. Os modelos e programas externos não são distribuídos aqui; as licenças deles estão em [`producao/README.md`](producao/README.md#licenças).
+Código sob a licença [MIT](LICENSE). As peças de desenho, as fontes e a voz dos Shorts têm licença própria, em [`cartoon/README.md`](cartoon/README.md#licenças). Os modelos e programas externos não são distribuídos aqui.

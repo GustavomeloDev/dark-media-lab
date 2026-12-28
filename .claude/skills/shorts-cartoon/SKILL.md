@@ -1,6 +1,6 @@
 ---
 name: shorts-cartoon
-description: Produz Shorts em cartoon desenhados por código (C++), com voz, legendas, trilha e capa, sem gerar imagem por IA. É o jeito dos vídeos do polvo, da Torre Eiffel e da Estátua da Liberdade. Use quando o usuário pedir um Short, vídeo de curiosidade ou história em cartoon, mandar um link como referência de tema, ou pedir para refazer um vídeo de `cartoon/videos`. Para pedidos `pedido-*.json` com imagens realistas, use a skill `produzir`.
+description: Produz Shorts em cartoon desenhados por código (C++), com voz, legendas, trilha e capa, sem gerar imagem por IA. É o jeito dos vídeos do polvo, da Torre Eiffel e da Estátua da Liberdade. Use quando o usuário pedir um Short, vídeo de curiosidade ou história em cartoon, mandar um link como referência de tema, ou pedir para refazer um vídeo de `cartoon/videos`. Use também quando ele anexar um `pedido-*.json` do aplicativo e escrever "produzir".
 ---
 
 # Shorts em cartoon
@@ -33,6 +33,8 @@ Escolha como base o vídeo pronto mais parecido. Depois escreva `video.json`: de
 - `fala`: como se pronuncia ("Lústig", "mil novecentos e seis").
 - `legenda`: como se escreve, em pedaços curtos separados por `|`. Palavra em MAIÚSCULAS sai em amarelo; o resto, em branco.
 - `pausa`: de 0,25 a 0,55 segundo.
+
+Se veio um `pedido-*.json`, o roteiro já está aprovado: use `python3 cartoon/pedido.py ARQUIVO NOME` no lugar de escrever, e não mude o sentido das falas. Ajuste só a pronúncia e a divisão das legendas.
 
 ```bash
 bash cartoon/fazer.sh NOME voz

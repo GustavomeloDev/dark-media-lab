@@ -2,7 +2,7 @@
 
 Faz Shorts verticais (1080x1920, 30 quadros por segundo) desenhados por código, com voz, legendas, trilha e capa. Nenhuma IA gera imagem, e por isso é rápido. O passo a passo para criar um vídeo novo está em [`.claude/skills/shorts-cartoon/SKILL.md`](../.claude/skills/shorts-cartoon/SKILL.md).
 
-É independente do aplicativo e da fila de [`producao/`](../producao/README.md), que continua sendo o caminho para vídeos com imagens realistas.
+É independente do aplicativo. Substituiu a fila com imagens por IA, retirada em 27/12/2026.
 
 ## Usar
 
@@ -25,6 +25,17 @@ O vídeo sai em `cartoon/saida/estatua/estatua.mp4`, fora do Git. `preparar.sh` 
 | `fazer.sh NOME quadros 0.4 5 9` | Uma folha com esses segundos, sem gerar o filme |
 | `fazer.sh NOME som`, `filme`, `juntar`, `capa` ou `conferir` | Só essa etapa |
 | `novo.sh NOME BASE` | Começa um vídeo novo a partir de um pronto |
+| `python3 cartoon/pedido.py pedido-12.json NOME` | Põe nesse vídeo as falas de um pedido baixado no aplicativo |
+
+### Na nuvem
+
+Nas configurações do ambiente, o script de preparação passa a ser:
+
+```bash
+if [ -d dark-media-lab ]; then bash dark-media-lab/cartoon/preparar.sh || true; fi
+```
+
+O antigo chamava `producao/preparar-nuvem.sh`, que não existe mais. Os endereços do PyTorch e do Hugging Face liberados para a fila antiga não são usados aqui.
 
 ## Tempo
 
