@@ -1,0 +1,53 @@
+{
+ "titulo": "Ele vendeu a Torre Eiffel",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 39.6,
+ "falas": [
+  {
+   "fala": "Em 1925, um golpista conseguiu vender a Torre Eifél. E ela nem era dele!",
+   "legenda": "Em 1925,|um golpista conseguiu|VENDER a Torre Eiffel.|E ela nem era dele!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Víctor Lústig leu no jornal, que a torre dava uma despesa enorme.",
+   "legenda": "Victor Lustig|leu no jornal|que a torre dava|uma despesa ENORME.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Aí, ele falsificou papéis do governo, e chamou os sucateiros de Paris para uma reunião.",
+   "legenda": "Aí ele falsificou|papéis do governo|e chamou os sucateiros|de Paris|para uma reunião.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "O papo era esse: a torre vai ser desmontada, e vendida como ferro velho. Mas é segredo!",
+   "legenda": "O papo era esse:|a torre vai ser|desmontada|e vendida como|ferro-velho.|Mas é SEGREDO!",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Um deles se chamava Puassom, que em francês quer dizer peixe. E ele mordeu a isca!",
+   "legenda": "Um deles se chamava|Poisson,|que em francês|quer dizer PEIXE.|E ele mordeu a isca!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Pagou pela torre, e ainda deu uma propina.",
+   "legenda": "Pagou pela torre|e ainda deu|uma PROPINA.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Quando descobriu o golpe, ficou com tanta vergonha, que nem foi à polícia.",
+   "legenda": "Quando descobriu|o GOLPE,|ficou com tanta vergonha|que nem foi à polícia.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "E o Víctor? Voltou a Paris, e tentou vender a torre de novo!",
+   "legenda": "E o Victor?|Voltou a Paris|e tentou vender a torre|DE NOVO!",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Só que, dessa vez, deram queixa. E ele teve que sumir do mapa.",
+   "legenda": "Só que dessa vez|deram queixa.|E ele teve que|sumir do mapa.",
+   "pausa": 0.0
+  }
+ ]
+}

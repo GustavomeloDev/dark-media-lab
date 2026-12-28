@@ -244,3 +244,6 @@ O plano pela metade parecia um plano novo, e o comando pedia outro diretor com o
 
 **2026-12-26 · Rede do ambiente: os desvios conhecidos do Hugging Face e mais `*.cdn.hf.co`.**
 A lista só com nomes exatos falhou na preparação automática do `dark-media-lab`: o download foi desviado para `us.gcp.cdn.hf.co`, que nos testes nunca tinha aparecido como desvio. O curinga cobre os próximos desvios sem abrir a rede inteira, e o SHA-256 de cada arquivo continua sendo conferido com a lista fixa.
+
+**2026-12-27 · Os vídeos passam a ser desenhados por código, e a fila com imagens por IA sai.**
+O vídeo 4 levou 1 h 12 min, 54 deles só com imagens, contra menos de 1 min para gerar de novo um Short em cartoon já desenhado. Saíram `producao/`, a skill `produzir`, os agentes diretor-visual e revisor-visual e `docs/CONFERENCIA.md`. As decisões acima sobre a fila ficam como registro. O custo é não haver mais imagem realista nem a dupla conferência da fala: no cartoon, a transcrição só aponta trechos para ouvir. O pedido do aplicativo continua valendo e vira as falas do Short com `cartoon/pedido.py`. Para voltar atrás, reverta o commit da retirada.

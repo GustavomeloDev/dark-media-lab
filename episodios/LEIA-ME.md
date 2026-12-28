@@ -1,6 +1,6 @@
 # Scripts dos episódios
 
-Código usado para produzir dois vídeos, guardado como referência e para reaproveitar em outros. Aqui não há vídeos, imagens, áudios nem modelos. Nada desta pasta faz parte do aplicativo.
+Código usado para produzir dois vídeos com o método antigo, guardado só como referência. Para vídeos novos, use [`cartoon/`](../cartoon/README.md). Aqui não há vídeos, imagens, áudios nem modelos. Nada desta pasta faz parte do aplicativo.
 
 | Pasta | Vídeo | Técnica |
 |---|---|---|
@@ -11,7 +11,7 @@ Código usado para produzir dois vídeos, guardado como referência e para reapr
 
 Defina `ESTUDIO` com uma pasta de trabalho que contenha:
 
-- `pmain/`: uma cópia deste repositório. Os scripts usam as fontes e os geradores de `producao/`.
+- `pmain/`: uma cópia deste repositório **no commit `76ae715`**. Os scripts usam as fontes e os geradores de `producao/`, pasta retirada depois dele.
 - `modelos3/`: os modelos baixados por `producao` (imagens, voz e Whisper).
 - `vb/`: Python 3.13 com `bpy` 5.3.1, `numpy` 2.5.5, `opencv-python-headless` 5.1.0.95, `onnxruntime` 1.32.0 e `pillow` 13.0.0.
 - `vreal/`: Python 3.12 com `torch` 2.6.0 (CPU), `diffusers` 0.29.0, `transformers` 5.2.0, `chatterbox-tts` 0.1.7, `faster-whisper` 1.2.1 e `scipy` 1.17.1.

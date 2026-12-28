@@ -31,9 +31,13 @@ A aplicação exige **login** e continua **só local** (sem HTTPS). A redefiniç
 |---|---|---|
 | Pacote JSON | Importação de pauta, fontes, afirmações com trecho, ganchos e roteiro numa só transação, com prompt e prévia; botões de cópia e preenchimento no calendário; atalhos para os ganchos de cada pauta; fatos-chave com tipo e situação da checagem; sem migração | ✅ Implementada — 608 testes |
 
-### Produção de vídeo em fila
+### Shorts em cartoon
 
-A geração roda em sessão na nuvem, numa ferramenta separada (`producao/`) que o aplicativo não importa. A aprovação final é humana e não há publicação automática.
+Desde 27/12/2026, os vídeos são desenhados por código, em `cartoon/`, numa sessão na nuvem. O aplicativo não importa essa pasta. A aprovação final é humana e não há publicação automática.
+
+### Produção de vídeo em fila (retirada em 27/12/2026)
+
+Foi substituída pelos Shorts em cartoon por demorar demais. O código está no histórico do Git, até o commit `76ae715`. O registro das entregas fica abaixo, e os caminhos citados nele não existem mais.
 
 | Entrega | Escopo | Estado |
 |---|---|---|

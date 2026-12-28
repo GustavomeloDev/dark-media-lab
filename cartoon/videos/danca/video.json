@@ -1,0 +1,48 @@
+{
+ "titulo": "A praga da dança de 1518",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 37.6,
+ "falas": [
+  {
+   "fala": "Em mil quinhentos e dezoito, uma mulher começou a dançar no meio da rua. E não parou mais!",
+   "legenda": "Em 1518,|uma mulher|começou a DANÇAR|no meio da rua.|E não PAROU mais!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Foi em Estrasburgo. Em poucos dias, eram dezenas. Em um mês, talvez quatrocentas pessoas!",
+   "legenda": "Foi em Estrasburgo.|Em poucos dias,|eram DEZENAS.|Em um mês, talvez|400 PESSOAS!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Os médicos disseram: é sangue quente! E o remédio? Dançar mais!",
+   "legenda": "Os médicos disseram:|é SANGUE QUENTE!|E o remédio?|DANÇAR MAIS!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Então a cidade montou um palco, e chamou até músicos.",
+   "legenda": "Então a cidade|montou um PALCO|e chamou até|MÚSICOS.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Resultado: cada vez mais gente dançava, até cair de exaustão.",
+   "legenda": "Resultado:|cada vez MAIS gente|dançava|até cair|de EXAUSTÃO.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Aí mudaram de ideia. Proibiram a música, e levaram os dançarinos para um santuário.",
+   "legenda": "Aí mudaram de ideia.|PROIBIRAM a música|e levaram|os dançarinos|para um SANTUÁRIO.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Aos poucos, a dança parou. Mas até hoje, ninguém sabe ao certo o que foi aquilo.",
+   "legenda": "Aos poucos,|a dança PAROU.|Mas até hoje,|NINGUÉM sabe|ao certo|o que foi aquilo.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Qual é o seu palpite: pão estragado, medo coletivo, ou maldição?",
+   "legenda": "Qual é o seu palpite:|PÃO estragado,|MEDO coletivo|ou MALDIÇÃO?",
+   "pausa": 0.0
+  }
+ ]
+}

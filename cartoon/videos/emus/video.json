@@ -1,0 +1,48 @@
+{
+ "titulo": "A guerra dos emus",
+ "voz": "pm_alex",
+ "velocidade": 1.12,
+ "duracao": 42.0,
+ "falas": [
+  {
+   "fala": "Em 1932, o exército da Austrália foi à guerra contra um bando de emús. E perdeu!",
+   "legenda": "Em 1932,|o exército da Austrália|foi à GUERRA contra|um bando de emus.|E PERDEU!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "O emú é tipo um avestruz mal-humorado. E uns vinte mil deles invadiram as plantações de trigo.",
+   "legenda": "O emu é tipo|um avestruz|mal-humorado.|E uns 20 MIL deles|invadiram|as plantações de trigo.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Os fazendeiros pediram socorro, e o governo mandou soldados, duas metralhadoras, e dez mil balas.",
+   "legenda": "Os fazendeiros|pediram SOCORRO|e o governo mandou|soldados,|duas metralhadoras|e 10 MIL balas.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Parecia fácil. Só que a metralhadora travou, e os emús saíram correndo.",
+   "legenda": "Parecia fácil.|Só que a metralhadora|TRAVOU|e os emus|saíram correndo.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Aí, botaram a arma em cima de um caminhão. Mas ele sacudia tanto, que ninguém conseguia mirar.",
+   "legenda": "Aí botaram a arma|em cima de um caminhão.|Mas ele sacudia tanto|que ninguém|conseguia mirar.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "O major ficou de queixo caído: disse que os emús encaravam metralhadora, como se fossem tanques.",
+   "legenda": "O major ficou|de queixo caído:|disse que os emus|encaravam metralhadora|como se fossem TANQUES.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "No fim, gastaram umas dez balas para cada emú. Os soldados foram embora, e os emús ficaram.",
+   "legenda": "No fim, gastaram|umas 10 BALAS|para cada emu.|Os soldados|foram embora|e os emus ficaram.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "Placar final: emús, um. Exército, zero.",
+   "legenda": "Placar final:|EMUS, 1.|EXÉRCITO, 0.",
+   "pausa": 0.0
+  }
+ ]
+}

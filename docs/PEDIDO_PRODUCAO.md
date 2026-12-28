@@ -2,6 +2,8 @@
 
 Arquivo que o aplicativo entrega à ferramenta de vídeo. Exemplo: [`exemplo_pedido.json`](exemplo_pedido.json).
 
+Hoje quem lê é [`cartoon/pedido.py`](../cartoon/pedido.py), que usa o título e a narração. O texto na tela e o prompt de imagem continuam no arquivo, mas os Shorts em cartoon não os usam.
+
 ## Como é gerado
 
 - Na tela do roteiro, botão **Baixar pedido de produção** (`GET /scripts/<id>/pedido.json`), com login.
@@ -59,7 +61,7 @@ Os avisos sobre o conteúdo do prompt procuram expressões comuns: podem deixar 
 
 ## O que a ferramenta recusa
 
-Além de campo ausente, extra, repetido ou de outro tipo, versão desconhecida e integridade divergente: arquivo com mais de 256 KB, atalho no lugar do arquivo, pedido sem cenas, título vazio e narração sem nenhuma letra ou número.
+Arquivo que não é um pedido da versão 1, integridade divergente, pedido sem cenas e narração sem nenhuma letra ou número.
 
 ## Mudanças de versão
 

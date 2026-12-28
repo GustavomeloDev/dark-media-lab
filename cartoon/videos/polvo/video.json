@@ -1,0 +1,48 @@
+{
+ "titulo": "O polvo, um alienígena na Terra",
+ "voz": "pm_alex",
+ "velocidade": 1.1,
+ "duracao": 35.4,
+ "falas": [
+  {
+   "fala": "Existe um alienígena morando aqui na Terra. E ele tem três corações!",
+   "legenda": "Existe um ALIENÍGENA|morando aqui na Terra.|E ele tem|3 CORAÇÕES!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "É o polvo! O sangue dele é azul, porque usa cobre, no lugar do ferro.",
+   "legenda": "É o POLVO!|O sangue dele|é AZUL,|porque usa cobre|no lugar do ferro.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Quando ele nada, o coração principal dá uma parada. Por isso, ele prefere ir andando.",
+   "legenda": "Quando ele nada,|o coração principal|dá uma PARADA.|Por isso, ele prefere|ir ANDANDO.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E os braços parecem pensar sozinhos: a maior parte dos neurônios fica neles, e não na cabeça.",
+   "legenda": "E os braços|parecem pensar|SOZINHOS:|a maior parte|dos neurônios|fica neles,|e não na cabeça.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Cada ventosa ainda sente gosto. É como se você lambesse tudo que toca!",
+   "legenda": "Cada ventosa|ainda sente GOSTO.|É como se você|LAMBESSE|tudo que toca!",
+   "pausa": 0.3
+  },
+  {
+   "fala": "E ele quase não tem parte dura. Se o bico passa no buraco, passa o polvo inteiro.",
+   "legenda": "E ele quase não tem|parte dura.|Se o bico|passa no buraco,|passa o polvo INTEIRO.",
+   "pausa": 0.3
+  },
+  {
+   "fala": "Foi assim que o polvo Ínqui fugiu do aquário: desceu pelo ralo, e sumiu no mar.",
+   "legenda": "Foi assim que|o polvo Inky|FUGIU do aquário:|desceu pelo RALO|e sumiu no mar.",
+   "pausa": 0.35
+  },
+  {
+   "fala": "E aí? É bicho, ou alienígena?",
+   "legenda": "E aí?|É BICHO|ou ALIENÍGENA?",
+   "pausa": 0.0
+  }
+ ]
+}
